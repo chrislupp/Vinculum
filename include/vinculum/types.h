@@ -28,6 +28,12 @@ using DenseMat = Eigen::MatrixXd;
 /// inputs (size = total input size).
 using AdjointCallback = std::function<DenseVec(const DenseVec&)>;
 
+/// @brief Callback for black-box forward solves.
+/// Input: concatenated tangent vectors at all inputs (size = total
+/// input size). Output: concatenated tangent contributions at all
+/// outputs (size = total output size).
+using ForwardCallback = std::function<DenseVec(const DenseVec&)>;
+
 /// @brief Internal representation of a variable (input or output).
 struct VarInfo {
     std::string name;

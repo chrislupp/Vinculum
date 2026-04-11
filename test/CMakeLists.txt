@@ -10,6 +10,8 @@ add_executable(VinculumTests
     test_relevance.cpp
     test_adjoint_feedforward.cpp
     test_adjoint_coupled.cpp
+    test_forward_feedforward.cpp
+    test_forward_coupled.cpp
     test_system.cpp
 )
 

@@ -2,6 +2,7 @@
 
 #include "vinculum/adjoint.h"
 #include "vinculum/condensation.h"
+#include "vinculum/forward.h"
 #include "vinculum/graph.h"
 #include "vinculum/scc.h"
 #include "vinculum/types.h"
@@ -134,6 +135,38 @@ public:
     compute_totals_for_response(const std::string& resp_disc,
                                 const std::string& resp_var);
 
+    // -------------------------------------------------------
+    // Forward Mode
+    // -------------------------------------------------------
+
+    /// @brief Provide a custom forward solver for a discipline.
+    ///
+    /// When set, the forward engine calls this callback instead of
+    /// using the discipline's partial derivative blocks. The callback
+    /// receives concatenated tangent vectors at all inputs and returns
+    /// concatenated tangent contributions at all outputs.
+    ///
+    /// @param disc Discipline name.
+    /// @param solver Callback implementing the Jacobian-vector product.
+    void set_forward_solver(const std::string& disc, ForwardCallback solver);
+
+    /// @brief Compute total derivatives using forward mode for one
+    ///        response w.r.t. one design variable.
+    /// @return Matrix of size (response_size x desvar_size).
+    DenseMat compute_totals_forward(const std::string& resp_disc,
+                                    const std::string& resp_var,
+                                    const std::string& dv_disc,
+                                    const std::string& dv_var);
+
+    /// @brief Compute total derivatives of all responses w.r.t. one
+    ///        design variable using forward mode. Performs one forward
+    ///        sweep per design variable component.
+    /// @return Map from (disc_name, var_name) pair to total
+    ///         derivative matrix (response_size x desvar_size).
+    std::map<std::pair<std::string, std::string>, DenseMat>
+    compute_totals_for_design_var(const std::string& dv_disc,
+                                  const std::string& dv_var);
+
 private:
     // -------------------------------------------------------
     // Internal Data
@@ -181,6 +214,7 @@ private:
     // Partial derivatives
     std::map<PartialKey, SparseMat> partials_;
     std::unordered_map<size_t, AdjointCallback> adjoint_callbacks_;
+    std::unordered_map<size_t, ForwardCallback> forward_callbacks_;
 
     // Graph structures (populated by setup())
     Graph graph_;
@@ -208,6 +242,14 @@ private:
     /// @brief Perform adjoint sweeps and assemble total derivative
     ///        matrix for one response w.r.t. all design variables.
     std::map<size_t, DenseMat> compute_response_totals(size_t resp_var_id);
+
+    /// @brief Build the ForwardContext for a specific query.
+    ForwardContext build_forward_context(
+        const std::unordered_set<size_t>& relevant) const;
+
+    /// @brief Perform forward sweeps and assemble total derivative
+    ///        matrices for one design variable w.r.t. all responses.
+    std::map<size_t, DenseMat> compute_desvar_totals(size_t dv_var_id);
 };
 
 }  // namespace vinculum

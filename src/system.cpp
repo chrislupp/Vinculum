@@ -223,6 +223,12 @@ void System::set_adjoint_solver(const std::string& disc,
     adjoint_callbacks_[d] = std::move(solver);
 }
 
+void System::set_forward_solver(const std::string& disc,
+                                ForwardCallback solver) {
+    size_t d = resolve_disc(disc);
+    forward_callbacks_[d] = std::move(solver);
+}
+
 // -----------------------------------------------------------
 // Compute Total Derivatives
 // -----------------------------------------------------------
@@ -263,6 +269,53 @@ System::compute_totals_for_response(const std::string& resp_disc,
     size_t rv = resolve_output_var(rd, resp_var);
 
     auto totals_by_id = compute_response_totals(rv);
+
+    // Convert from var ID keys to (disc_name, var_name) keys
+    std::map<std::pair<std::string, std::string>, DenseMat> result;
+    for (const auto& [vid, mat] : totals_by_id) {
+        const auto& vi = vars_[vid];
+        result[{disciplines_[vi.disc_idx].name, vi.name}] = mat;
+    }
+    return result;
+}
+
+DenseMat System::compute_totals_forward(const std::string& resp_disc,
+                                        const std::string& resp_var,
+                                        const std::string& dv_disc,
+                                        const std::string& dv_var) {
+    if (!is_setup_) {
+        throw std::runtime_error(
+            "Must call setup() before compute_totals_forward()");
+    }
+
+    size_t rd = resolve_disc(resp_disc);
+    size_t rv = resolve_output_var(rd, resp_var);
+    size_t dd = resolve_disc(dv_disc);
+    size_t dv = resolve_input_var(dd, dv_var);
+
+    auto all = compute_desvar_totals(dv);
+    auto it = all.find(rv);
+    if (it != all.end()) {
+        return it->second;
+    }
+
+    // No path from design var to response -- return zeros
+    return DenseMat::Zero(var_sizes_[rv], var_sizes_[dv]);
+}
+
+std::map<std::pair<std::string, std::string>, DenseMat>
+System::compute_totals_for_design_var(const std::string& dv_disc,
+                                      const std::string& dv_var) {
+    if (!is_setup_) {
+        throw std::runtime_error(
+            "Must call setup() before "
+            "compute_totals_for_design_var()");
+    }
+
+    size_t dd = resolve_disc(dv_disc);
+    size_t dv = resolve_input_var(dd, dv_var);
+
+    auto totals_by_id = compute_desvar_totals(dv);
 
     // Convert from var ID keys to (disc_name, var_name) keys
     std::map<std::pair<std::string, std::string>, DenseMat> result;
@@ -361,6 +414,65 @@ std::map<size_t, DenseMat> System::compute_response_totals(size_t resp_var_id) {
 
         for (const auto& [dv_id, contrib] : totals) {
             result[dv_id].row(i) = contrib.transpose();
+        }
+    }
+
+    return result;
+}
+
+ForwardContext System::build_forward_context(
+    const std::unordered_set<size_t>& relevant) const {
+    ForwardContext ctx;
+    ctx.num_disciplines = disciplines_.size();
+    ctx.disc_output_ids = &disc_output_ids_;
+    ctx.disc_input_ids = &disc_input_ids_;
+    ctx.var_sizes = &var_sizes_;
+    ctx.var_disc = &var_disc_;
+    ctx.input_source = &input_source_;
+    ctx.partials = &partials_;
+    ctx.forward_callbacks = &forward_callbacks_;
+    ctx.condensed = &condensed_;
+    ctx.scc = &scc_;
+    ctx.relevant = &relevant;
+    ctx.response_ids = &response_ids_;
+    return ctx;
+}
+
+std::map<size_t, DenseMat> System::compute_desvar_totals(size_t dv_var_id) {
+    int dv_size = var_sizes_[dv_var_id];
+    size_t dv_disc = var_disc_[dv_var_id];
+
+    // Find super-nodes containing responses and design vars
+    std::vector<size_t> target_sns;
+    for (size_t rv : response_ids_) {
+        size_t rv_disc = var_disc_[rv];
+        size_t sn = scc_.component_of(rv_disc);
+        target_sns.push_back(sn);
+    }
+    size_t dv_sn = scc_.component_of(dv_disc);
+    std::vector<size_t> source_sns = {dv_sn};
+
+    // Relevance pruning
+    auto relevant = compute_relevant(condensed_, source_sns, target_sns);
+
+    // Build forward context
+    ForwardContext ctx = build_forward_context(relevant);
+
+    // Initialize result matrices
+    std::map<size_t, DenseMat> result;
+    for (size_t rv : response_ids_) {
+        result[rv] = DenseMat::Zero(var_sizes_[rv], dv_size);
+    }
+
+    // Perform one forward sweep per design variable component
+    for (int j = 0; j < dv_size; ++j) {
+        DenseVec tangent = DenseVec::Zero(dv_size);
+        tangent(j) = 1.0;
+
+        auto totals = solve_forward(ctx, dv_var_id, tangent);
+
+        for (const auto& [rv_id, contrib] : totals) {
+            result[rv_id].col(j) = contrib;
         }
     }
 

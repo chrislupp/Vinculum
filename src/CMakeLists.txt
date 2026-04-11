@@ -1,29 +1,29 @@
-add_library(ProjectName STATIC
-    projectname.cpp
+add_library(Vinculum STATIC
+    vinculum.cpp
 )
 
 # Create namespaced alias for use in build tree and by downstream projects
-add_library(ProjectName::ProjectName ALIAS ProjectName)
+add_library(Vinculum::Vinculum ALIAS Vinculum)
 
-target_link_libraries(ProjectName
+target_link_libraries(Vinculum
     PRIVATE project_compiler_options
 )
 
-target_include_directories(ProjectName
+target_include_directories(Vinculum
     PUBLIC
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
-set_target_properties(ProjectName PROPERTIES
+set_target_properties(Vinculum PROPERTIES
     VERSION ${PROJECT_VERSION}
     SOVERSION ${PROJECT_VERSION_MAJOR}
-    EXPORT_NAME ProjectName
+    EXPORT_NAME Vinculum
 )
 
 # Install library
-install(TARGETS ProjectName
-    EXPORT ProjectNameTargets
+install(TARGETS Vinculum
+    EXPORT VinculumTargets
     LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"

@@ -1,6 +1,6 @@
-#include "projectname.h"
+#include "vinculum.h"
 
-namespace projectname {
+namespace vinculum {
 
 std::string GetVersion() {
     return "0.1.0";
@@ -10,4 +10,4 @@ int Add(int a, int b) {
     return a + b;
 }
 
-}  // namespace projectname
+}  // namespace vinculum

@@ -1,10 +1,10 @@
-#include "projectname.h"
+#include "vinculum.h"
 
 #include <iostream>
 
 int main() {
-    std::cout << "ProjectName version: " << projectname::GetVersion()
+    std::cout << "Vinculum version: " << vinculum::GetVersion()
               << std::endl;
-    std::cout << "2 + 3 = " << projectname::Add(2, 3) << std::endl;
+    std::cout << "2 + 3 = " << vinculum::Add(2, 3) << std::endl;
     return 0;
 }

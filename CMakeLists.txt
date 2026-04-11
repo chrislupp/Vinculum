@@ -18,9 +18,9 @@ if(APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
 endif()
 
 # Project settings
-project(ProjectName
+project(Vinculum
     VERSION 0.1.0
-    DESCRIPTION "Project description"
+    DESCRIPTION "A C++ library for determining efficient total derivatives of general, tightly coupled MDO systems."
     LANGUAGES CXX
 )
 
@@ -31,7 +31,7 @@ include(CMakePackageConfigHelpers)
 # Cache option variables
 option(BUILD_TESTS "Build unit and integration tests" ON)
 option(BUILD_EXAMPLES "Build example programs" ON)
-option(PROJECTNAME_NATIVE_ARCH "Enable native architecture optimizations (-march=native)" ON)
+option(VINCULUM_NATIVE_ARCH "Enable native architecture optimizations (-march=native)" ON)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -42,13 +42,13 @@ endif()
 
 # Create INTERFACE library for cross-platform compiler options
 add_library(project_compiler_options INTERFACE)
-add_library(ProjectName::compiler_options ALIAS project_compiler_options)
+add_library(Vinculum::compiler_options ALIAS project_compiler_options)
 
 # Release optimizations - cross-platform using generator expressions
 target_compile_options(project_compiler_options INTERFACE
     # GCC/Clang options
     $<$<AND:$<CXX_COMPILER_ID:GNU,Clang,AppleClang>,$<CONFIG:Release>>:-O3;-fPIC>
-    $<$<AND:$<CXX_COMPILER_ID:GNU,Clang,AppleClang>,$<CONFIG:Release>,$<BOOL:${PROJECTNAME_NATIVE_ARCH}>>:-march=native;-fPIC>
+    $<$<AND:$<CXX_COMPILER_ID:GNU,Clang,AppleClang>,$<CONFIG:Release>,$<BOOL:${VINCULUM_NATIVE_ARCH}>>:-march=native;-fPIC>
     $<$<AND:$<CXX_COMPILER_ID:GNU,Clang,AppleClang>,$<CONFIG:Debug>>:-g;-O0;-fPIC>
     # MSVC options
     $<$<AND:$<CXX_COMPILER_ID:MSVC>,$<CONFIG:Release>>:/O2>
@@ -68,32 +68,32 @@ add_subdirectory(src)
 
 # Install CMake package configuration files
 configure_package_config_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ProjectNameConfig.cmake.in"
-    "${CMAKE_CURRENT_BINARY_DIR}/ProjectNameConfig.cmake"
-    INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/ProjectName"
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/VinculumConfig.cmake.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/VinculumConfig.cmake"
+    INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/Vinculum"
 )
 
 write_basic_package_version_file(
-    "${CMAKE_CURRENT_BINARY_DIR}/ProjectNameConfigVersion.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/VinculumConfigVersion.cmake"
     VERSION ${PROJECT_VERSION}
     COMPATIBILITY SameMajorVersion
 )
 
 install(FILES
-    "${CMAKE_CURRENT_BINARY_DIR}/ProjectNameConfig.cmake"
-    "${CMAKE_CURRENT_BINARY_DIR}/ProjectNameConfigVersion.cmake"
-    DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/ProjectName"
+    "${CMAKE_CURRENT_BINARY_DIR}/VinculumConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/VinculumConfigVersion.cmake"
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/Vinculum"
 )
 
 # Install the compiler options interface (empty after install, build-time only)
 install(TARGETS project_compiler_options
-    EXPORT ProjectNameTargets
+    EXPORT VinculumTargets
 )
 
-install(EXPORT ProjectNameTargets
-    FILE ProjectNameTargets.cmake
-    NAMESPACE ProjectName::
-    DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/ProjectName"
+install(EXPORT VinculumTargets
+    FILE VinculumTargets.cmake
+    NAMESPACE Vinculum::
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/Vinculum"
 )
 
 # Testing

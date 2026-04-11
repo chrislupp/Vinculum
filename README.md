@@ -1,8 +1,8 @@
-# ProjectName
+# Vinculum
 
-[![Build and Tests](https://github.com/GITHUB_USER/ProjectName/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/GITHUB_USER/ProjectName/actions/workflows/build.yml)
+[![Build and Tests](https://github.com/chrislupp/Vinculum/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/chrislupp/Vinculum/actions/workflows/build.yml)
 
-Project description goes here.
+A C++ library for determining efficient total derivatives of general, tightly coupled MDO systems. goes here.
 
 ## Quick Start
 
@@ -40,4 +40,4 @@ ctest --test-dir build
 |--------|---------|-------------|
 | `BUILD_TESTS` | `ON` | Enable/disable test building |
 | `BUILD_EXAMPLES` | `ON` | Enable/disable example programs |
-| `PROJECTNAME_NATIVE_ARCH` | `ON` | Enable native architecture optimizations |
+| `VINCULUM_NATIVE_ARCH` | `ON` | Enable native architecture optimizations |

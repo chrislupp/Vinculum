@@ -1,17 +1,12 @@
 #pragma once
 
-#include <string>
+/// @file vinculum.h
+/// @brief Umbrella header for the Vinculum total derivative library.
 
-namespace vinculum {
-
-/// @brief Returns the project version string.
-/// @return Version string in "major.minor.patch" format.
-std::string GetVersion();
-
-/// @brief Adds two integers.
-/// @param a First operand.
-/// @param b Second operand.
-/// @return Sum of a and b.
-int Add(int a, int b);
-
-}  // namespace vinculum
+#include "vinculum/adjoint.h"
+#include "vinculum/condensation.h"
+#include "vinculum/graph.h"
+#include "vinculum/relevance.h"
+#include "vinculum/scc.h"
+#include "vinculum/system.h"
+#include "vinculum/types.h"

@@ -60,7 +60,7 @@ target_compile_definitions(project_compiler_options INTERFACE
 )
 
 # Packages
-# find_package(<dependency> REQUIRED)
+find_package(Eigen3 3.4 REQUIRED NO_MODULE)
 
 # Sub-directories
 add_subdirectory(include)

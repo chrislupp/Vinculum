@@ -1,11 +1,17 @@
 add_library(Vinculum STATIC
-    vinculum.cpp
+    system.cpp
+    graph.cpp
+    scc.cpp
+    condensation.cpp
+    relevance.cpp
+    adjoint.cpp
 )
 
 # Create namespaced alias for use in build tree and by downstream projects
 add_library(Vinculum::Vinculum ALIAS Vinculum)
 
 target_link_libraries(Vinculum
+    PUBLIC Eigen3::Eigen
     PRIVATE project_compiler_options
 )
 

@@ -4,7 +4,13 @@ find_package(GTest REQUIRED)
 include(GoogleTest)
 
 add_executable(VinculumTests
-    test_vinculum.cpp
+    test_graph.cpp
+    test_scc.cpp
+    test_condensation.cpp
+    test_relevance.cpp
+    test_adjoint_feedforward.cpp
+    test_adjoint_coupled.cpp
+    test_system.cpp
 )
 
 target_link_libraries(VinculumTests

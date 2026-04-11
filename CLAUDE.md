@@ -2,13 +2,14 @@
 
 ## Project Overview
 
-Vinculum is a C++20 library. Replace this description after running setup.sh.
+Vinculum is a C++ library for determining efficient total derivatives of general, tightly coupled MDO systems. It implements coupled adjoint and forward mode solvers with DAG-based dependency tracking, SCC detection, and automatic relevance filtering.
 
 ## Build System
 
 ### Requirements
 - CMake 3.20+
 - C++20 compatible compiler
+- Eigen3 3.4+
 - GTest (for unit tests)
 
 ### Build Commands

@@ -19,7 +19,7 @@ endif()
 
 # Project settings
 project(Vinculum
-    VERSION 0.1.0
+    VERSION 0.0.0
     DESCRIPTION "A C++ library for determining efficient total derivatives of general, tightly coupled MDO systems."
     LANGUAGES CXX
 )

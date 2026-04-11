@@ -77,6 +77,9 @@ void CondensedGraph::build(const Graph& graph, const SccComputer& scc) {
             "Condensed graph has a cycle (internal error)");
     }
 
+    // Forward topological order (sources first)
+    fwd_topo_ = topo;
+
     // Reverse topological order for adjoint sweep
     rev_topo_.assign(topo.rbegin(), topo.rend());
 }
@@ -92,6 +95,10 @@ const std::vector<std::vector<size_t>>& CondensedGraph::reverse_adjacency()
 
 const std::vector<size_t>& CondensedGraph::reverse_topo_order() const {
     return rev_topo_;
+}
+
+const std::vector<size_t>& CondensedGraph::forward_topo_order() const {
+    return fwd_topo_;
 }
 
 const std::vector<size_t>& CondensedGraph::super_node(size_t i) const {

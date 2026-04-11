@@ -28,6 +28,9 @@ public:
     /// @brief Super-nodes in reverse topological order (sinks first).
     const std::vector<size_t>& reverse_topo_order() const;
 
+    /// @brief Super-nodes in forward topological order (sources first).
+    const std::vector<size_t>& forward_topo_order() const;
+
     /// @brief Discipline indices belonging to a super-node.
     const std::vector<size_t>& super_node(size_t i) const;
 
@@ -44,6 +47,7 @@ private:
     std::vector<std::vector<size_t>> super_nodes_;
     std::vector<bool> coupled_;
     std::vector<size_t> rev_topo_;
+    std::vector<size_t> fwd_topo_;
 };
 
 }  // namespace vinculum

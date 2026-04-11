@@ -5,6 +5,7 @@
 
 #include "vinculum/adjoint.h"
 #include "vinculum/condensation.h"
+#include "vinculum/forward.h"
 #include "vinculum/graph.h"
 #include "vinculum/relevance.h"
 #include "vinculum/scc.h"

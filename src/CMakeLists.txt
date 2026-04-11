@@ -5,6 +5,7 @@ add_library(Vinculum STATIC
     condensation.cpp
     relevance.cpp
     adjoint.cpp
+    forward.cpp
 )
 
 # Create namespaced alias for use in build tree and by downstream projects

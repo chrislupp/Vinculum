@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dual API for partial derivatives: Eigen sparse matrices and raw triplet data
 - Black-box adjoint solver callback support for disciplines with custom linear solves
 - `compute_totals()` and `compute_totals_for_response()` for total derivative queries
+- Forward mode total derivative engine with `compute_totals_forward()` and `compute_totals_for_design_var()`
+- `ForwardCallback` support for black-box forward Jacobian-vector products via `set_forward_solver()`
+- `CondensedGraph::forward_topo_order()` for forward sweep ordering
 - Feed-forward and Sellar coupled examples
 - 40 unit tests covering graph algorithms, adjoint correctness, and API validation
 

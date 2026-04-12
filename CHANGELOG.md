@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 40 unit tests covering graph algorithms, adjoint correctness, and API validation
 
 ### Changed
+- Improved example programs with educational output and MDO context
 
 ### Deprecated
 

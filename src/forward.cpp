@@ -126,7 +126,7 @@ void process_feedforward(
                 continue;
             }
 
-            PartialKey key{ov, iv};
+            PartialKey key{.out_var_id = ov, .in_var_id = iv};
             auto p_it = ctx.partials->find(key);
             if (p_it == ctx.partials->end()) {
                 continue;
@@ -196,7 +196,7 @@ void process_coupled(
             int col_offset = out_var_offset[src_ov];
 
             for (size_t ov : out_ids) {
-                PartialKey key{ov, iv};
+                PartialKey key{.out_var_id = ov, .in_var_id = iv};
                 auto p_it = ctx.partials->find(key);
                 if (p_it == ctx.partials->end()) {
                     continue;
@@ -253,7 +253,7 @@ void process_coupled(
             }
 
             for (size_t ov : out_ids) {
-                PartialKey key{ov, iv};
+                PartialKey key{.out_var_id = ov, .in_var_id = iv};
                 auto p_it = ctx.partials->find(key);
                 if (p_it == ctx.partials->end()) {
                     continue;

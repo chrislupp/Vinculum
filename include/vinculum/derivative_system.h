@@ -256,12 +256,14 @@ private:
 
     /// @brief Resolve a discipline name to its index. Throws if not
     ///        found.
-    size_t resolve_disc(const std::string& name) const;
+    [[nodiscard]] size_t resolve_disc(const std::string& name) const;
 
     /// @brief Resolve a variable within a discipline. Throws if not
     ///        found.
-    size_t resolve_input_var(size_t disc_idx, const std::string& var) const;
-    size_t resolve_output_var(size_t disc_idx, const std::string& var) const;
+    [[nodiscard]] size_t resolve_input_var(size_t disc_idx,
+                                           const std::string& var) const;
+    [[nodiscard]] size_t resolve_output_var(size_t disc_idx,
+                                            const std::string& var) const;
 
     /// @brief Perform adjoint sweeps and assemble total derivative
     ///        matrix for one response w.r.t. all design variables.

@@ -173,6 +173,14 @@ void System::setup() {
     for (const auto& pv : pending_design_vars_) {
         size_t d = resolve_disc(pv.disc);
         size_t vid = resolve_input_var(d, pv.var);
+
+        // A design variable must be a free input, not driven by a connection
+        if (input_source_.count(vid)) {
+            throw std::runtime_error(
+                "Design variable " + pv.disc + "." + pv.var +
+                " is a connected input and cannot be a design variable");
+        }
+
         design_var_ids_.insert(vid);
     }
 

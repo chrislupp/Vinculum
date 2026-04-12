@@ -50,17 +50,18 @@ public:
                const std::vector<ConnectionInfo>& connections);
 
     /// @brief Forward adjacency list: node -> successors.
-    const std::vector<std::vector<size_t>>& adjacency() const;
+    [[nodiscard]] const std::vector<std::vector<size_t>>& adjacency() const;
 
     /// @brief Reverse adjacency list: node -> predecessors.
-    const std::vector<std::vector<size_t>>& reverse_adjacency() const;
+    [[nodiscard]] const std::vector<std::vector<size_t>>& reverse_adjacency()
+        const;
 
     /// @brief Whether a node has a self-loop (output connected to own
     ///        input).
-    bool has_self_loop(size_t node) const;
+    [[nodiscard]] bool has_self_loop(size_t node) const;
 
     /// @brief Number of nodes in the graph.
-    size_t num_nodes() const;
+    [[nodiscard]] size_t num_nodes() const;
 
 private:
     std::vector<std::vector<size_t>> adj_;

@@ -28,7 +28,7 @@
 
     Unit Tests for Forward Computation on Coupled Systems
 */
-#include "vinculum/system.h"
+#include "vinculum/derivative_system.h"
 
 #include <cmath>
 

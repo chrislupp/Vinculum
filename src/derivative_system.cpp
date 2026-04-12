@@ -28,7 +28,7 @@
 
     System Model Building and Partial Derivative Management
 */
-#include "vinculum/system.h"
+#include "vinculum/derivative_system.h"
 
 #include "vinculum/adjoint.h"
 #include "vinculum/forward.h"

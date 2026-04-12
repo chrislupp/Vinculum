@@ -238,6 +238,84 @@ TEST(AdjointCoupledTest, VectorCoupled) {
     EXPECT_NEAR(result(0, 1), expected_1, 1e-10);
 }
 
+TEST(AdjointCoupledTest, CoupledSharedUpstreamOutput) {
+    // Two SCC disciplines both receive from the same upstream output.
+    // Tests that adjoint seeds accumulate (+=) at the shared upstream.
+    //
+    // U: x → y                    (dy/dx = 1)
+    // D1: y_in, y2_in → y1       (dy1/dy_in = 1, dy1/dy2_in = 0.5)
+    // D2: y_in, y1_in → y2       (dy2/dy_in = 1, dy2/dy1_in = 0.3)
+    // Obj: y1, y2 → f            (df/dy1 = 1, df/dy2 = 1)
+    // Coupling: D1.y1→D2.y1_in, D2.y2→D1.y2_in
+    // Shared: U.y→D1.y_in, U.y→D2.y_in
+    System sys;
+    sys.add_discipline("U", {{"x", 1}}, {{"y", 1}});
+    sys.add_discipline("D1", {{"y_in", 1}, {"y2_in", 1}}, {{"y1", 1}});
+    sys.add_discipline("D2", {{"y_in", 1}, {"y1_in", 1}}, {{"y2", 1}});
+    sys.add_discipline("Obj", {{"y1", 1}, {"y2", 1}}, {{"f", 1}});
+    sys.connect("U", "y", "D1", "y_in");
+    sys.connect("U", "y", "D2", "y_in");
+    sys.connect("D1", "y1", "D2", "y1_in");
+    sys.connect("D2", "y2", "D1", "y2_in");
+    sys.connect("D1", "y1", "Obj", "y1");
+    sys.connect("D2", "y2", "Obj", "y2");
+    sys.add_design_variable("U", "x");
+    sys.add_response("Obj", "f");
+    sys.setup();
+
+    sys.set_partial("U", "y", "x", make_scalar(1.0));
+    sys.set_partial("D1", "y1", "y_in", make_scalar(1.0));
+    sys.set_partial("D1", "y1", "y2_in", make_scalar(0.5));
+    sys.set_partial("D2", "y2", "y_in", make_scalar(1.0));
+    sys.set_partial("D2", "y2", "y1_in", make_scalar(0.3));
+    sys.set_partial("Obj", "f", "y1", make_scalar(1.0));
+    sys.set_partial("Obj", "f", "y2", make_scalar(1.0));
+
+    auto adj = sys.compute_totals("Obj", "f", "U", "x");
+    auto fwd = sys.compute_totals_forward("Obj", "f", "U", "x");
+
+    // Cross-validate adjoint vs forward
+    EXPECT_NEAR(adj(0, 0), fwd(0, 0), 1e-12);
+    // Expected: 2.8 / 0.85
+    EXPECT_NEAR(adj(0, 0), 2.8 / 0.85, 1e-12);
+}
+
+TEST(AdjointCoupledTest, CoupledWithSparsePartials) {
+    // Coupled group with missing partials: D1 has extra output q
+    // with no partials, causing continue in dF/du assembly and
+    // external propagation.
+    //
+    // D1: inputs [x, y2_in], outputs [y1, q]
+    //     Partials: dy1/dx = 1, dy1/dy2_in = 0.5  (no dq/* partials)
+    // D2: inputs [y1_in], outputs [y2]
+    //     Partials: dy2/dy1_in = 0.3
+    // Obj: y1, y2 → f (df/dy1 = 1, df/dy2 = 1)
+    System sys;
+    sys.add_discipline("D1", {{"x", 1}, {"y2_in", 1}},
+                       {{"y1", 1}, {"q", 1}});
+    sys.add_discipline("D2", {{"y1_in", 1}}, {{"y2", 1}});
+    sys.add_discipline("Obj", {{"y1", 1}, {"y2", 1}}, {{"f", 1}});
+    sys.connect("D1", "y1", "D2", "y1_in");
+    sys.connect("D2", "y2", "D1", "y2_in");
+    sys.connect("D1", "y1", "Obj", "y1");
+    sys.connect("D2", "y2", "Obj", "y2");
+    sys.add_design_variable("D1", "x");
+    sys.add_response("Obj", "f");
+    sys.setup();
+
+    sys.set_partial("D1", "y1", "x", make_scalar(1.0));
+    sys.set_partial("D1", "y1", "y2_in", make_scalar(0.5));
+    sys.set_partial("D2", "y2", "y1_in", make_scalar(0.3));
+    sys.set_partial("Obj", "f", "y1", make_scalar(1.0));
+    sys.set_partial("Obj", "f", "y2", make_scalar(1.0));
+
+    auto result = sys.compute_totals("Obj", "f", "D1", "x");
+
+    // q has no partials, so it doesn't contribute. Result is
+    // the same as the basic Sellar test: 1.3 / 0.85
+    EXPECT_NEAR(result(0, 0), 1.3 / 0.85, 1e-12);
+}
+
 TEST(AdjointCoupledTest, AdjointCallback) {
     // Same as ScalarChainTwoDisc but D1 uses a callback
     System sys;

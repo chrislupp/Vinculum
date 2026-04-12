@@ -211,6 +211,136 @@ TEST(AdjointFeedforwardTest, TripletOverload) {
     EXPECT_DOUBLE_EQ(result(0, 0), 6.0);
 }
 
+TEST(AdjointFeedforwardTest, CallbackWithUpstreamRouting) {
+    // U -> D1 (callback) -> D2
+    // Tests adjoint callback routing contribution to upstream output
+    System sys;
+    sys.add_discipline("U", {{"x", 1}}, {{"y", 1}});
+    sys.add_discipline("D1", {{"y", 1}}, {{"z", 1}});
+    sys.add_discipline("D2", {{"z", 1}}, {{"f", 1}});
+    sys.connect("U", "y", "D1", "y");
+    sys.connect("D1", "z", "D2", "z");
+    sys.add_design_variable("U", "x");
+    sys.add_response("D2", "f");
+    sys.setup();
+
+    // dy/dx = 2
+    auto make_scalar = [](double v) {
+        SparseMat m(1, 1);
+        m.insert(0, 0) = v;
+        m.makeCompressed();
+        return m;
+    };
+    sys.set_partial("U", "y", "x", make_scalar(2.0));
+
+    // D1: dz/dy = 3.0. Callback: J^T * seed = 3 * seed
+    // Input y is connected from U.y, so contribution routes upstream
+    sys.set_adjoint_solver(
+        "D1", [](const DenseVec& seed) -> DenseVec {
+            return 3.0 * seed;
+        });
+
+    // df/dz = 4
+    sys.set_partial("D2", "f", "z", make_scalar(4.0));
+
+    auto result = sys.compute_totals("D2", "f", "U", "x");
+    // df/dx = 4 * 3 * 2 = 24
+    EXPECT_DOUBLE_EQ(result(0, 0), 24.0);
+}
+
+TEST(AdjointFeedforwardTest, CallbackMultiInputSameSource) {
+    // D1 has two inputs both connected from the same upstream output.
+    // The callback routes contributions to the same upstream seed twice,
+    // testing the s += path in callback routing.
+    //
+    // U: x → y (dy/dx = 1)
+    // D1: [y1, y2] → z (callback: J^T*seed = [2*s, 3*s])
+    // D2: z → f (df/dz = 1)
+    System sys;
+    sys.add_discipline("U", {{"x", 1}}, {{"y", 1}});
+    sys.add_discipline("D1", {{"y1", 1}, {"y2", 1}}, {{"z", 1}});
+    sys.add_discipline("D2", {{"z", 1}}, {{"f", 1}});
+    sys.connect("U", "y", "D1", "y1");
+    sys.connect("U", "y", "D1", "y2");
+    sys.connect("D1", "z", "D2", "z");
+    sys.add_design_variable("U", "x");
+    sys.add_response("D2", "f");
+    sys.setup();
+
+    auto make_scalar = [](double v) {
+        SparseMat m(1, 1);
+        m.insert(0, 0) = v;
+        m.makeCompressed();
+        return m;
+    };
+    sys.set_partial("U", "y", "x", make_scalar(1.0));
+
+    // Callback: input size = 2 (y1 + y2), output size = 1 (z)
+    // J = [[2], [3]] so J^T * seed = [2*s, 3*s]
+    sys.set_adjoint_solver(
+        "D1", [](const DenseVec& seed) -> DenseVec {
+            DenseVec result(2);
+            result(0) = 2.0 * seed(0);
+            result(1) = 3.0 * seed(0);
+            return result;
+        });
+
+    sys.set_partial("D2", "f", "z", make_scalar(1.0));
+
+    auto result = sys.compute_totals("D2", "f", "U", "x");
+    // df/dx = (2 + 3) * 1 = 5
+    EXPECT_DOUBLE_EQ(result(0, 0), 5.0);
+}
+
+TEST(AdjointFeedforwardTest, MultiOutputPartialSkip) {
+    // A has two outputs y1, y2 but only y1 is connected downstream.
+    // Tests that outputs with no seed are skipped.
+    System sys;
+    sys.add_discipline("A", {{"x", 1}}, {{"y1", 1}, {"y2", 1}});
+    sys.add_discipline("B", {{"y1", 1}}, {{"f", 1}});
+    sys.connect("A", "y1", "B", "y1");
+    sys.add_design_variable("A", "x");
+    sys.add_response("B", "f");
+    sys.setup();
+
+    auto make_scalar = [](double v) {
+        SparseMat m(1, 1);
+        m.insert(0, 0) = v;
+        m.makeCompressed();
+        return m;
+    };
+    sys.set_partial("A", "y1", "x", make_scalar(3.0));
+    sys.set_partial("B", "f", "y1", make_scalar(2.0));
+
+    auto result = sys.compute_totals("B", "f", "A", "x");
+    EXPECT_DOUBLE_EQ(result(0, 0), 6.0);
+}
+
+TEST(AdjointFeedforwardTest, IrrelevantDisciplineSkipped) {
+    // A -> B plus standalone discipline C (not on path).
+    // Tests that irrelevant super-nodes are skipped in sweep.
+    System sys;
+    sys.add_discipline("A", {{"x", 1}}, {{"y", 1}});
+    sys.add_discipline("B", {{"y", 1}}, {{"f", 1}});
+    sys.add_discipline("C", {{"a", 1}}, {{"b", 1}});
+    sys.connect("A", "y", "B", "y");
+    sys.add_design_variable("A", "x");
+    sys.add_response("B", "f");
+    sys.setup();
+
+    auto make_scalar = [](double v) {
+        SparseMat m(1, 1);
+        m.insert(0, 0) = v;
+        m.makeCompressed();
+        return m;
+    };
+    sys.set_partial("A", "y", "x", make_scalar(3.0));
+    sys.set_partial("B", "f", "y", make_scalar(2.0));
+
+    auto result = sys.compute_totals("B", "f", "A", "x");
+    EXPECT_DOUBLE_EQ(result(0, 0), 6.0);
+}
+
 TEST(AdjointFeedforwardTest, ComputeTotalsForResponse) {
     // D1: x(1) -> y(1), dy/dx = 3.0
     // D2: y(1), z(1) -> f(1), df/dy = 2.0, df/dz = 4.0

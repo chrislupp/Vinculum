@@ -193,6 +193,60 @@ TEST(ForwardCoupledTest, ForwardCallback) {
     EXPECT_DOUBLE_EQ(result(0, 0), 6.0);
 }
 
+TEST(ForwardCoupledTest, CoupledWithSparsePartials) {
+    // Coupled group with missing partials and an external input
+    // without tangent. Tests multiple forward coupled code paths:
+    // - Missing partial in dF/du assembly (continue)
+    // - External input without tangent (continue)
+    // - External input with tangent but missing partial (continue)
+    //
+    // U: w → z   (dz/dw = 1)
+    // D1: inputs [x, z_in, y2_in], outputs [y1, q]
+    //     Partials: dy1/dx = 1, dy1/dy2_in = 0.5
+    //     (No dy1/dz_in, no dq/* partials)
+    // D2: inputs [y1_in], outputs [y2]
+    //     Partials: dy2/dy1_in = 0.3
+    // Obj: y1, y2 → f (df/dy1 = 1, df/dy2 = 1)
+    System sys;
+    sys.add_discipline("U", {{"w", 1}}, {{"z", 1}});
+    sys.add_discipline("D1", {{"x", 1}, {"z_in", 1}, {"y2_in", 1}},
+                       {{"y1", 1}, {"q", 1}});
+    sys.add_discipline("D2", {{"y1_in", 1}}, {{"y2", 1}});
+    sys.add_discipline("Obj", {{"y1", 1}, {"y2", 1}}, {{"f", 1}});
+    sys.connect("U", "z", "D1", "z_in");
+    sys.connect("D1", "y1", "D2", "y1_in");
+    sys.connect("D2", "y2", "D1", "y2_in");
+    sys.connect("D1", "y1", "Obj", "y1");
+    sys.connect("D2", "y2", "Obj", "y2");
+    sys.add_design_variable("D1", "x");
+    sys.add_design_variable("U", "w");
+    sys.add_response("Obj", "f");
+    sys.setup();
+
+    sys.set_partial("U", "z", "w", make_scalar(1.0));
+    sys.set_partial("D1", "y1", "x", make_scalar(1.0));
+    sys.set_partial("D1", "y1", "y2_in", make_scalar(0.5));
+    sys.set_partial("D2", "y2", "y1_in", make_scalar(0.3));
+    sys.set_partial("Obj", "f", "y1", make_scalar(1.0));
+    sys.set_partial("Obj", "f", "y2", make_scalar(1.0));
+
+    // Forward from D1.x: z_in has no tangent (from U path)
+    // Hits: no-tangent-at-external-input continue
+    auto fwd_x = sys.compute_totals_forward("Obj", "f", "D1", "x");
+    EXPECT_NEAR(fwd_x(0, 0), 1.3 / 0.85, 1e-12);
+
+    // Forward from U.w: tangent reaches z_in via U, but no
+    // dy1/dz_in partial set → hits missing-partial continue in RHS
+    auto fwd_w = sys.compute_totals_forward("Obj", "f", "U", "w");
+    EXPECT_DOUBLE_EQ(fwd_w(0, 0), 0.0);
+
+    // Cross-validate: adjoint should also give same results
+    auto adj_x = sys.compute_totals("Obj", "f", "D1", "x");
+    auto adj_w = sys.compute_totals("Obj", "f", "U", "w");
+    EXPECT_NEAR(adj_x(0, 0), fwd_x(0, 0), 1e-12);
+    EXPECT_NEAR(adj_w(0, 0), fwd_w(0, 0), 1e-12);
+}
+
 TEST(ForwardCoupledTest, AgreesWithAdjoint) {
     // Sellar-like coupled problem: verify forward and adjoint give
     // the same result

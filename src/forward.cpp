@@ -50,12 +50,9 @@ void route_output_tangent(
     auto tgt_it = output_targets.find(ov);
     if (tgt_it != output_targets.end()) {
         for (size_t downstream_iv : tgt_it->second) {
-            auto& t = tangents[downstream_iv];
-            if (t.size() == 0) {
-                t = tangent_ov;
-            } else {
-                t += tangent_ov;
-            }
+            // Each input has exactly one source, so this is always the
+            // first (and only) assignment for this downstream input.
+            tangents[downstream_iv] = tangent_ov;
         }
     }
 
@@ -268,14 +265,14 @@ void process_coupled(
     // Solve [I - dF/du] * du = rhs  (NOT transposed)
     Eigen::SparseLU<SparseMat> solver;
     solver.compute(dRdu);
-    if (solver.info() != Eigen::Success) {
+    if (solver.info() != Eigen::Success) {  // LCOV_EXCL_START
         throw std::runtime_error(
             "SparseLU decomposition failed for coupled group");
-    }
+    }  // LCOV_EXCL_STOP
     DenseVec du = solver.solve(rhs);
-    if (solver.info() != Eigen::Success) {
+    if (solver.info() != Eigen::Success) {  // LCOV_EXCL_START
         throw std::runtime_error("SparseLU solve failed for coupled group");
-    }
+    }  // LCOV_EXCL_STOP
 
     // Route resolved tangents downstream
     for (size_t ov : scc_out_vars) {

@@ -102,10 +102,10 @@ void CondensedGraph::build(const Graph& graph, const SccComputer& scc) {
         }
     }
 
-    if (topo.size() != num_sn) {
+    if (topo.size() != num_sn) {  // LCOV_EXCL_START
         throw std::runtime_error(
             "Condensed graph has a cycle (internal error)");
-    }
+    }  // LCOV_EXCL_STOP
 
     // Forward topological order (sources first)
     fwd_topo_ = topo;

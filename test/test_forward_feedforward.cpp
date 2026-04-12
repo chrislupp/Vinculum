@@ -1,6 +1,6 @@
 /*
     Project Vinculum
-    Version 0.0.0
+    Version 0.1.0
 
     Copyright 2026, Christopher A. Lupp
 
@@ -244,6 +244,91 @@ TEST(ForwardFeedforwardTest, ComputeTotalsForDesignVar) {
     ASSERT_NE(it_f2, result.end());
     EXPECT_DOUBLE_EQ(it_f1->second(0, 0), 6.0);
     EXPECT_DOUBLE_EQ(it_f2->second(0, 0), 12.0);
+}
+
+TEST(ForwardFeedforwardTest, MissingPartialSkipped) {
+    // A has two outputs y1, y2. Only dy1/dx is set, not dy2/dx.
+    // Tests that missing partials are skipped in forward propagation,
+    // and outputs with no seed are skipped in adjoint.
+    System sys;
+    sys.add_discipline("A", {{"x", 1}}, {{"y1", 1}, {"y2", 1}});
+    sys.add_discipline("B", {{"y1", 1}}, {{"f", 1}});
+    sys.connect("A", "y1", "B", "y1");
+    sys.add_design_variable("A", "x");
+    sys.add_response("B", "f");
+    sys.setup();
+
+    auto make_scalar = [](double v) {
+        SparseMat m(1, 1);
+        m.insert(0, 0) = v;
+        m.makeCompressed();
+        return m;
+    };
+    sys.set_partial("A", "y1", "x", make_scalar(3.0));
+    // dy2/dx intentionally NOT set
+    sys.set_partial("B", "f", "y1", make_scalar(2.0));
+
+    auto result = sys.compute_totals_forward("B", "f", "A", "x");
+    EXPECT_DOUBLE_EQ(result(0, 0), 6.0);
+}
+
+TEST(ForwardFeedforwardTest, IrrelevantDisciplineSkipped) {
+    // A -> B plus standalone discipline C (not on path).
+    // Tests that irrelevant super-nodes are skipped in forward sweep.
+    System sys;
+    sys.add_discipline("A", {{"x", 1}}, {{"y", 1}});
+    sys.add_discipline("B", {{"y", 1}}, {{"f", 1}});
+    sys.add_discipline("C", {{"a", 1}}, {{"b", 1}});
+    sys.connect("A", "y", "B", "y");
+    sys.add_design_variable("A", "x");
+    sys.add_response("B", "f");
+    sys.setup();
+
+    auto make_scalar = [](double v) {
+        SparseMat m(1, 1);
+        m.insert(0, 0) = v;
+        m.makeCompressed();
+        return m;
+    };
+    sys.set_partial("A", "y", "x", make_scalar(3.0));
+    sys.set_partial("B", "f", "y", make_scalar(2.0));
+
+    auto result = sys.compute_totals_forward("B", "f", "A", "x");
+    EXPECT_DOUBLE_EQ(result(0, 0), 6.0);
+}
+
+TEST(ForwardFeedforwardTest, CallbackWithDownstreamRouting) {
+    // U -> D1 (callback) -> D2
+    // Tests forward callback routing tangent downstream
+    System sys;
+    sys.add_discipline("U", {{"x", 1}}, {{"y", 1}});
+    sys.add_discipline("D1", {{"y", 1}}, {{"z", 1}});
+    sys.add_discipline("D2", {{"z", 1}}, {{"f", 1}});
+    sys.connect("U", "y", "D1", "y");
+    sys.connect("D1", "z", "D2", "z");
+    sys.add_design_variable("U", "x");
+    sys.add_response("D2", "f");
+    sys.setup();
+
+    auto make_scalar = [](double v) {
+        SparseMat m(1, 1);
+        m.insert(0, 0) = v;
+        m.makeCompressed();
+        return m;
+    };
+    sys.set_partial("U", "y", "x", make_scalar(2.0));
+
+    // D1 callback: J * tangent = 3 * tangent
+    sys.set_forward_solver(
+        "D1", [](const DenseVec& tangent) -> DenseVec {
+            return 3.0 * tangent;
+        });
+
+    sys.set_partial("D2", "f", "z", make_scalar(4.0));
+
+    auto result = sys.compute_totals_forward("D2", "f", "U", "x");
+    // df/dx = 4 * 3 * 2 = 24
+    EXPECT_DOUBLE_EQ(result(0, 0), 24.0);
 }
 
 TEST(ForwardFeedforwardTest, AgreesWithAdjoint) {

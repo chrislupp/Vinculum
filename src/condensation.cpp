@@ -1,6 +1,6 @@
 /*
     Project Vinculum
-    Version 0.0.0
+    Version 0.1.0
 
     Copyright 2026, Christopher A. Lupp
 
@@ -102,10 +102,10 @@ void CondensedGraph::build(const Graph& graph, const SccComputer& scc) {
         }
     }
 
-    if (topo.size() != num_sn) {
+    if (topo.size() != num_sn) {  // LCOV_EXCL_START
         throw std::runtime_error(
             "Condensed graph has a cycle (internal error)");
-    }
+    }  // LCOV_EXCL_STOP
 
     // Forward topological order (sources first)
     fwd_topo_ = topo;

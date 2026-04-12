@@ -1,6 +1,6 @@
 /*
     Project Vinculum
-    Version 0.0.0
+    Version 0.1.0
 
     Copyright 2026, Christopher A. Lupp
 
@@ -29,6 +29,7 @@
     Unit Tests for System API and Error Handling
 */
 #include "vinculum/derivative_system.h"
+#include "vinculum/types.h"
 
 #include <gtest/gtest.h>
 
@@ -157,4 +158,140 @@ TEST(SystemTest, ZeroPartialGivesZeroTotal) {
     EXPECT_EQ(result.rows(), 1);
     EXPECT_EQ(result.cols(), 1);
     EXPECT_DOUBLE_EQ(result(0, 0), 0.0);
+}
+
+TEST(SystemTest, InvalidTargetInputConnectionThrows) {
+    System sys;
+    sys.add_discipline("A", {{"x", 1}}, {{"y", 1}});
+    sys.add_discipline("B", {{"y", 1}}, {{"z", 1}});
+    sys.connect("A", "y", "B", "NONEXISTENT");
+    EXPECT_THROW(sys.setup(), std::runtime_error);
+}
+
+TEST(SystemTest, TripletLengthMismatchThrows) {
+    System sys;
+    sys.add_discipline("A", {{"x", 1}}, {{"y", 1}});
+    sys.add_design_variable("A", "x");
+    sys.add_response("A", "y");
+    sys.setup();
+
+    // row_indices has 2 elements, col_indices has 1
+    EXPECT_THROW(
+        sys.set_partial("A", "y", "x", 1, 1, {0, 0}, {0}, {1.0}),
+        std::runtime_error);
+}
+
+TEST(SystemTest, ComputeTotalsForResponseBeforeSetupThrows) {
+    System sys;
+    sys.add_discipline("A", {{"x", 1}}, {{"y", 1}});
+    sys.add_design_variable("A", "x");
+    sys.add_response("A", "y");
+
+    EXPECT_THROW(sys.compute_totals_for_response("A", "y"),
+                 std::runtime_error);
+}
+
+TEST(SystemTest, ComputeTotalsForwardBeforeSetupThrows) {
+    System sys;
+    sys.add_discipline("A", {{"x", 1}}, {{"y", 1}});
+    sys.add_design_variable("A", "x");
+    sys.add_response("A", "y");
+
+    EXPECT_THROW(sys.compute_totals_forward("A", "y", "A", "x"),
+                 std::runtime_error);
+}
+
+TEST(SystemTest, ComputeTotalsForDesignVarBeforeSetupThrows) {
+    System sys;
+    sys.add_discipline("A", {{"x", 1}}, {{"y", 1}});
+    sys.add_design_variable("A", "x");
+    sys.add_response("A", "y");
+
+    EXPECT_THROW(sys.compute_totals_for_design_var("A", "x"),
+                 std::runtime_error);
+}
+
+TEST(SystemTest, UnknownDisciplineThrows) {
+    System sys;
+    sys.add_discipline("A", {{"x", 1}}, {{"y", 1}});
+    sys.add_design_variable("A", "x");
+    sys.add_response("A", "y");
+    sys.setup();
+
+    EXPECT_THROW(sys.compute_totals("BADDISC", "y", "A", "x"),
+                 std::runtime_error);
+}
+
+TEST(SystemTest, UnknownOutputVariableThrows) {
+    System sys;
+    sys.add_discipline("A", {{"x", 1}}, {{"y", 1}});
+    sys.add_design_variable("A", "x");
+    sys.add_response("A", "y");
+    sys.setup();
+
+    EXPECT_THROW(sys.compute_totals("A", "BADVAR", "A", "x"),
+                 std::runtime_error);
+}
+
+TEST(SystemTest, UnknownInputVariableThrows) {
+    System sys;
+    sys.add_discipline("A", {{"x", 1}}, {{"y", 1}});
+    sys.add_design_variable("A", "x");
+    sys.add_response("A", "y");
+    sys.setup();
+
+    EXPECT_THROW(sys.compute_totals("A", "y", "A", "BADVAR"),
+                 std::runtime_error);
+}
+
+TEST(SystemTest, NonDesignVarReturnsZero) {
+    // Query a non-design-variable input: should return zeros
+    System sys;
+    sys.add_discipline("A", {{"x", 1}, {"y", 1}}, {{"f", 1}});
+    sys.add_design_variable("A", "x");
+    sys.add_response("A", "f");
+    sys.setup();
+
+    SparseMat m(1, 1);
+    m.insert(0, 0) = 3.0;
+    m.makeCompressed();
+    sys.set_partial("A", "f", "x", m);
+
+    // y is NOT a design variable, so compute_totals returns zero
+    auto result = sys.compute_totals("A", "f", "A", "y");
+    EXPECT_DOUBLE_EQ(result(0, 0), 0.0);
+
+    // Same for forward mode
+    auto fwd_result = sys.compute_totals_forward("A", "f", "A", "y");
+    EXPECT_DOUBLE_EQ(fwd_result(0, 0), 0.0);
+}
+
+TEST(SystemTest, NonResponseForwardReturnsZero) {
+    // Query an output that is not a registered response: should return
+    // zeros in forward mode.
+    System sys;
+    sys.add_discipline("A", {{"x", 1}}, {{"f", 1}, {"g", 1}});
+    sys.add_design_variable("A", "x");
+    sys.add_response("A", "f");  // Only f, not g
+    sys.setup();
+
+    SparseMat m(1, 1);
+    m.insert(0, 0) = 3.0;
+    m.makeCompressed();
+    sys.set_partial("A", "f", "x", m);
+
+    auto result = sys.compute_totals_forward("A", "g", "A", "x");
+    EXPECT_DOUBLE_EQ(result(0, 0), 0.0);
+}
+
+TEST(SystemTest, PartialKeyEquality) {
+    // Exercise PartialKey::operator==
+    PartialKey a{.out_var_id = 1, .in_var_id = 2};
+    PartialKey b{.out_var_id = 1, .in_var_id = 2};
+    PartialKey c{.out_var_id = 1, .in_var_id = 3};
+    PartialKey d{.out_var_id = 2, .in_var_id = 2};
+
+    EXPECT_TRUE(a == b);
+    EXPECT_FALSE(a == c);
+    EXPECT_FALSE(a == d);
 }

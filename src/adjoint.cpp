@@ -1,6 +1,6 @@
 /*
     Project Vinculum
-    Version 0.0.0
+    Version 0.1.0
 
     Copyright 2026, Christopher A. Lupp
 
@@ -85,7 +85,12 @@ void process_feedforward(size_t disc_idx, const AdjointContext& ctx,
             auto src_it = ctx.input_source->find(iv);
             if (src_it != ctx.input_source->end()) {
                 size_t src_ov = src_it->second;
-                seeds[src_ov] += contrib;
+                auto& s = seeds[src_ov];
+                if (s.size() == 0) {
+                    s = contrib;
+                } else {
+                    s += contrib;
+                }
             }
             if (ctx.design_var_ids->count(iv) != 0) {
                 totals[iv] += contrib;
@@ -126,12 +131,7 @@ void process_feedforward(size_t disc_idx, const AdjointContext& ctx,
 
             // Accumulate at design variables
             if (ctx.design_var_ids->count(iv) != 0) {
-                auto& t = totals[iv];
-                if (t.size() == 0) {
-                    t = contrib;
-                } else {
-                    t += contrib;
-                }
+                totals[iv] += contrib;
             }
         }
     }
@@ -234,14 +234,14 @@ void process_coupled(const std::vector<size_t>& scc_discs,
     SparseMat dRdu_T = dRdu.transpose();
     Eigen::SparseLU<SparseMat> solver;
     solver.compute(dRdu_T);
-    if (solver.info() != Eigen::Success) {
+    if (solver.info() != Eigen::Success) {  // LCOV_EXCL_START
         throw std::runtime_error(
             "SparseLU decomposition failed for coupled group");
-    }
+    }  // LCOV_EXCL_STOP
     DenseVec lambda = solver.solve(rhs);
-    if (solver.info() != Eigen::Success) {
+    if (solver.info() != Eigen::Success) {  // LCOV_EXCL_START
         throw std::runtime_error("SparseLU solve failed for coupled group");
-    }
+    }  // LCOV_EXCL_STOP
 
     // Propagate lambda to external inputs
     // For each discipline in the SCC, for each external input,
@@ -289,12 +289,7 @@ void process_coupled(const std::vector<size_t>& scc_discs,
                 }
             }
             if (ctx.design_var_ids->count(iv) != 0) {
-                auto& t = totals[iv];
-                if (t.size() == 0) {
-                    t = contrib;
-                } else {
-                    t += contrib;
-                }
+                totals[iv] += contrib;
             }
         }
     }

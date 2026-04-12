@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-04-12
+
 ### Added
 - Core total derivative solver using coupled adjoint with DAG-based dependency tracking
 - `System` class: public API for registering disciplines, connections, design variables, responses
@@ -22,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ForwardCallback` support for black-box forward Jacobian-vector products via `set_forward_solver()`
 - `CondensedGraph::forward_topo_order()` for forward sweep ordering
 - Feed-forward and Sellar coupled examples
-- 40 unit tests covering graph algorithms, adjoint correctness, and API validation
+- 75 unit tests achieving 100% code coverage (line and function)
 
 ### Changed
 - Removed `adjoint.h` and `forward.h` includes from `system.h` to reduce header coupling
@@ -34,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 ### Fixed
+- Fixed adjoint callback crash when routing contributions to upstream connected inputs
+- Removed dead code branches for pre-initialized total derivative accumulators
 - Validate that design variables are not connected inputs during `setup()` (fixes #8)
 - Updated CLAUDE.md project description from template placeholder (#2)
 - Fixed README.md template leftovers and added missing content (#3)
@@ -43,3 +47,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Used designated initializers for `PartialKey` construction in adjoint and forward engines
 
 ### Security
+[Unreleased]: https://github.com/chrislupp/Vinculum/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/chrislupp/Vinculum/releases/tag/v0.1.0

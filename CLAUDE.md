@@ -42,7 +42,7 @@ find include src -name '*.h' -o -name '*.cpp' | xargs clang-format -i
 
 # Run clang-tidy (requires cmake configure with compile commands)
 cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-run-clang-tidy -p build -header-filter='include/' 'src/.*\.cpp$'
+run-clang-tidy -p build -header-filter='.*/include/vinculum/.*' 'src/.*\.cpp$'
 ```
 
 ### Key CMake Options

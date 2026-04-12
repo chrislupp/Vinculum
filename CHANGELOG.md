@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 40 unit tests covering graph algorithms, adjoint correctness, and API validation
 
 ### Changed
+- Improved example programs with educational output and MDO context
 
 ### Deprecated
 
@@ -32,5 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Validate that design variables are not connected inputs during `setup()` (fixes #8)
+- Updated CLAUDE.md project description from template placeholder (#2)
+- Fixed README.md template leftovers and added missing content (#3)
+- Added Eigen3 3.4+ to CLAUDE.md requirements (#4)
+- Added `[[nodiscard]]` attributes to all const accessor methods to satisfy clang-tidy
+- Replaced `std::reverse`/`std::sort` with `std::ranges` equivalents in SCC computation
+- Used designated initializers for `PartialKey` construction in adjoint and forward engines
 
 ### Security

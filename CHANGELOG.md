@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 40 unit tests covering graph algorithms, adjoint correctness, and API validation
 
 ### Changed
+- Removed `adjoint.h` and `forward.h` includes from `system.h` to reduce header coupling
+- Renamed `system.h`/`system.cpp` to `derivative_system.h`/`derivative_system.cpp` to avoid conflicts with platform system headers
 
 ### Deprecated
 

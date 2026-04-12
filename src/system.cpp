@@ -30,6 +30,8 @@
 */
 #include "vinculum/system.h"
 
+#include "vinculum/adjoint.h"
+#include "vinculum/forward.h"
 #include "vinculum/relevance.h"
 
 #include <stdexcept>
@@ -390,24 +392,6 @@ size_t System::resolve_output_var(size_t disc_idx,
     return disc_output_ids_[disc_idx][it->second];
 }
 
-AdjointContext System::build_adjoint_context(
-    const std::unordered_set<size_t>& relevant) const {
-    AdjointContext ctx;
-    ctx.num_disciplines = disciplines_.size();
-    ctx.disc_output_ids = &disc_output_ids_;
-    ctx.disc_input_ids = &disc_input_ids_;
-    ctx.var_sizes = &var_sizes_;
-    ctx.var_disc = &var_disc_;
-    ctx.input_source = &input_source_;
-    ctx.partials = &partials_;
-    ctx.adjoint_callbacks = &adjoint_callbacks_;
-    ctx.condensed = &condensed_;
-    ctx.scc = &scc_;
-    ctx.relevant = &relevant;
-    ctx.design_var_ids = &design_var_ids_;
-    return ctx;
-}
-
 std::map<size_t, DenseMat> System::compute_response_totals(size_t resp_var_id) {
     int resp_size = var_sizes_[resp_var_id];
     size_t resp_disc = var_disc_[resp_var_id];
@@ -426,7 +410,19 @@ std::map<size_t, DenseMat> System::compute_response_totals(size_t resp_var_id) {
     auto relevant = compute_relevant(condensed_, source_sns, target_sns);
 
     // Build adjoint context
-    AdjointContext ctx = build_adjoint_context(relevant);
+    AdjointContext ctx;
+    ctx.num_disciplines = disciplines_.size();
+    ctx.disc_output_ids = &disc_output_ids_;
+    ctx.disc_input_ids = &disc_input_ids_;
+    ctx.var_sizes = &var_sizes_;
+    ctx.var_disc = &var_disc_;
+    ctx.input_source = &input_source_;
+    ctx.partials = &partials_;
+    ctx.adjoint_callbacks = &adjoint_callbacks_;
+    ctx.condensed = &condensed_;
+    ctx.scc = &scc_;
+    ctx.relevant = &relevant;
+    ctx.design_var_ids = &design_var_ids_;
 
     // Perform one adjoint sweep per response component
     std::map<size_t, DenseMat> result;
@@ -450,24 +446,6 @@ std::map<size_t, DenseMat> System::compute_response_totals(size_t resp_var_id) {
     return result;
 }
 
-ForwardContext System::build_forward_context(
-    const std::unordered_set<size_t>& relevant) const {
-    ForwardContext ctx;
-    ctx.num_disciplines = disciplines_.size();
-    ctx.disc_output_ids = &disc_output_ids_;
-    ctx.disc_input_ids = &disc_input_ids_;
-    ctx.var_sizes = &var_sizes_;
-    ctx.var_disc = &var_disc_;
-    ctx.input_source = &input_source_;
-    ctx.partials = &partials_;
-    ctx.forward_callbacks = &forward_callbacks_;
-    ctx.condensed = &condensed_;
-    ctx.scc = &scc_;
-    ctx.relevant = &relevant;
-    ctx.response_ids = &response_ids_;
-    return ctx;
-}
-
 std::map<size_t, DenseMat> System::compute_desvar_totals(size_t dv_var_id) {
     int dv_size = var_sizes_[dv_var_id];
     size_t dv_disc = var_disc_[dv_var_id];
@@ -486,7 +464,19 @@ std::map<size_t, DenseMat> System::compute_desvar_totals(size_t dv_var_id) {
     auto relevant = compute_relevant(condensed_, source_sns, target_sns);
 
     // Build forward context
-    ForwardContext ctx = build_forward_context(relevant);
+    ForwardContext ctx;
+    ctx.num_disciplines = disciplines_.size();
+    ctx.disc_output_ids = &disc_output_ids_;
+    ctx.disc_input_ids = &disc_input_ids_;
+    ctx.var_sizes = &var_sizes_;
+    ctx.var_disc = &var_disc_;
+    ctx.input_source = &input_source_;
+    ctx.partials = &partials_;
+    ctx.forward_callbacks = &forward_callbacks_;
+    ctx.condensed = &condensed_;
+    ctx.scc = &scc_;
+    ctx.relevant = &relevant;
+    ctx.response_ids = &response_ids_;
 
     // Initialize result matrices
     std::map<size_t, DenseMat> result;

@@ -30,9 +30,7 @@
 */
 #pragma once
 
-#include "vinculum/adjoint.h"
 #include "vinculum/condensation.h"
-#include "vinculum/forward.h"
 #include "vinculum/graph.h"
 #include "vinculum/scc.h"
 #include "vinculum/types.h"
@@ -265,17 +263,9 @@ private:
     size_t resolve_input_var(size_t disc_idx, const std::string& var) const;
     size_t resolve_output_var(size_t disc_idx, const std::string& var) const;
 
-    /// @brief Build the AdjointContext for a specific query.
-    AdjointContext build_adjoint_context(
-        const std::unordered_set<size_t>& relevant) const;
-
     /// @brief Perform adjoint sweeps and assemble total derivative
     ///        matrix for one response w.r.t. all design variables.
     std::map<size_t, DenseMat> compute_response_totals(size_t resp_var_id);
-
-    /// @brief Build the ForwardContext for a specific query.
-    ForwardContext build_forward_context(
-        const std::unordered_set<size_t>& relevant) const;
 
     /// @brief Perform forward sweeps and assemble total derivative
     ///        matrices for one design variable w.r.t. all responses.

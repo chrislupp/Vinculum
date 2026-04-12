@@ -133,6 +133,17 @@ TEST(SystemTest, ComputeTotalsBeforeSetupThrows) {
                  std::runtime_error);
 }
 
+TEST(SystemTest, ConnectedInputAsDesignVariableThrows) {
+    System sys;
+    sys.add_discipline("A", {{"x", 1}}, {{"y", 1}});
+    sys.add_discipline("B", {{"y", 1}}, {{"z", 1}});
+    sys.connect("A", "y", "B", "y");
+    sys.add_design_variable("B", "y");  // B.y is driven by A.y
+    sys.add_response("B", "z");
+
+    EXPECT_THROW(sys.setup(), std::runtime_error);
+}
+
 TEST(SystemTest, ZeroPartialGivesZeroTotal) {
     // No partial set for the connection path -> zero total
     System sys;

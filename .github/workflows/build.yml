@@ -47,7 +47,7 @@ jobs:
       run: >
         run-clang-tidy-18
         -p ${{github.workspace}}/build
-        -header-filter='include/'
+        -header-filter='.*/include/vinculum/.*'
         $(find src -name '*.cpp')
 
   build:

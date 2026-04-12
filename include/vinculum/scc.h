@@ -51,13 +51,13 @@ public:
 
     /// @brief The computed SCC components.
     /// Each component is a vector of node indices.
-    const std::vector<std::vector<size_t>>& components() const;
+    [[nodiscard]] const std::vector<std::vector<size_t>>& components() const;
 
     /// @brief Which component does a node belong to?
-    size_t component_of(size_t node) const;
+    [[nodiscard]] size_t component_of(size_t node) const;
 
     /// @brief Number of components.
-    size_t num_components() const;
+    [[nodiscard]] size_t num_components() const;
 
 private:
     void strongconnect(size_t v);

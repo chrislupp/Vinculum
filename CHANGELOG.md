@@ -31,5 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 ### Fixed
+- Validate that design variables are not connected inputs during `setup()` (fixes #8)
 
 ### Security

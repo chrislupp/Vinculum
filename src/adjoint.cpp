@@ -103,7 +103,7 @@ void process_feedforward(size_t disc_idx, const AdjointContext& ctx,
         const DenseVec& seed_ov = seed_it->second;
 
         for (size_t iv : in_ids) {
-            PartialKey key{ov, iv};
+            PartialKey key{.out_var_id = ov, .in_var_id = iv};
             auto p_it = ctx.partials->find(key);
             if (p_it == ctx.partials->end()) {
                 continue;
@@ -188,7 +188,7 @@ void process_coupled(const std::vector<size_t>& scc_discs,
             int col_offset = out_var_offset[src_ov];
 
             for (size_t ov : out_ids) {
-                PartialKey key{ov, iv};
+                PartialKey key{.out_var_id = ov, .in_var_id = iv};
                 auto p_it = ctx.partials->find(key);
                 if (p_it == ctx.partials->end()) {
                     continue;
@@ -267,7 +267,7 @@ void process_coupled(const std::vector<size_t>& scc_discs,
             DenseVec contrib = DenseVec::Zero(in_sz);
 
             for (size_t ov : out_ids) {
-                PartialKey key{ov, iv};
+                PartialKey key{.out_var_id = ov, .in_var_id = iv};
                 auto p_it = ctx.partials->find(key);
                 if (p_it == ctx.partials->end()) {
                     continue;

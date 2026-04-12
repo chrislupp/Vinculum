@@ -55,7 +55,7 @@ void SccComputer::compute(const std::vector<std::vector<size_t>>& adj,
 
     // Tarjan's produces components in reverse topological order.
     // Reverse so that components_[0] has no dependencies.
-    std::reverse(components_.begin(), components_.end());
+    std::ranges::reverse(components_);
 
     // Build node-to-component map
     node_to_component_.resize(n);
@@ -97,7 +97,7 @@ void SccComputer::strongconnect(size_t v) {
         } while (w != v);
 
         // Sort for deterministic ordering
-        std::sort(component.begin(), component.end());
+        std::ranges::sort(component);
         components_.push_back(std::move(component));
     }
 }

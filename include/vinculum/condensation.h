@@ -50,26 +50,27 @@ public:
     void build(const Graph& graph, const SccComputer& scc);
 
     /// @brief Forward adjacency of super-nodes.
-    const std::vector<std::vector<size_t>>& adjacency() const;
+    [[nodiscard]] const std::vector<std::vector<size_t>>& adjacency() const;
 
     /// @brief Reverse adjacency of super-nodes.
-    const std::vector<std::vector<size_t>>& reverse_adjacency() const;
+    [[nodiscard]] const std::vector<std::vector<size_t>>& reverse_adjacency()
+        const;
 
     /// @brief Super-nodes in reverse topological order (sinks first).
-    const std::vector<size_t>& reverse_topo_order() const;
+    [[nodiscard]] const std::vector<size_t>& reverse_topo_order() const;
 
     /// @brief Super-nodes in forward topological order (sources first).
-    const std::vector<size_t>& forward_topo_order() const;
+    [[nodiscard]] const std::vector<size_t>& forward_topo_order() const;
 
     /// @brief Discipline indices belonging to a super-node.
-    const std::vector<size_t>& super_node(size_t i) const;
+    [[nodiscard]] const std::vector<size_t>& super_node(size_t i) const;
 
     /// @brief Whether a super-node is coupled (SCC size > 1 or
     ///        self-loop).
-    bool is_coupled(size_t i) const;
+    [[nodiscard]] bool is_coupled(size_t i) const;
 
     /// @brief Number of super-nodes.
-    size_t num_super_nodes() const;
+    [[nodiscard]] size_t num_super_nodes() const;
 
 private:
     std::vector<std::vector<size_t>> adj_;

@@ -258,15 +258,17 @@ private:
 
     /// @brief Resolve a discipline name to its index. Throws if not
     ///        found.
-    size_t resolve_disc(const std::string& name) const;
+    [[nodiscard]] size_t resolve_disc(const std::string& name) const;
 
     /// @brief Resolve a variable within a discipline. Throws if not
     ///        found.
-    size_t resolve_input_var(size_t disc_idx, const std::string& var) const;
-    size_t resolve_output_var(size_t disc_idx, const std::string& var) const;
+    [[nodiscard]] size_t resolve_input_var(size_t disc_idx,
+                                           const std::string& var) const;
+    [[nodiscard]] size_t resolve_output_var(size_t disc_idx,
+                                            const std::string& var) const;
 
     /// @brief Build the AdjointContext for a specific query.
-    AdjointContext build_adjoint_context(
+    [[nodiscard]] AdjointContext build_adjoint_context(
         const std::unordered_set<size_t>& relevant) const;
 
     /// @brief Perform adjoint sweeps and assemble total derivative
@@ -274,7 +276,7 @@ private:
     std::map<size_t, DenseMat> compute_response_totals(size_t resp_var_id);
 
     /// @brief Build the ForwardContext for a specific query.
-    ForwardContext build_forward_context(
+    [[nodiscard]] ForwardContext build_forward_context(
         const std::unordered_set<size_t>& relevant) const;
 
     /// @brief Perform forward sweeps and assemble total derivative

@@ -43,5 +43,6 @@ Testing/
 *.app
 
 build/
+CMakeFiles/
 Configuration.cmake
 .vscode/

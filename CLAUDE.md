@@ -1,14 +1,15 @@
-# AI Agent Guidelines for ProjectName
+# AI Agent Guidelines for Vinculum
 
 ## Project Overview
 
-ProjectName is a C++20 library. Replace this description after running setup.sh.
+Vinculum is a C++ library for determining efficient total derivatives of general, tightly coupled MDO systems. It implements coupled adjoint and forward mode solvers with DAG-based dependency tracking, SCC detection, and automatic relevance filtering.
 
 ## Build System
 
 ### Requirements
 - CMake 3.20+
 - C++20 compatible compiler
+- Eigen3 3.4+
 - GTest (for unit tests)
 
 ### Build Commands
@@ -26,7 +27,7 @@ cmake --build build --target <target_name>
 ctest --test-dir build
 
 # Run specific test executable
-./build/test/ProjectNameTests
+./build/test/VinculumTests
 ```
 
 ### Linting and Formatting
@@ -41,13 +42,13 @@ find include src -name '*.h' -o -name '*.cpp' | xargs clang-format -i
 
 # Run clang-tidy (requires cmake configure with compile commands)
 cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-run-clang-tidy -p build -header-filter='include/' 'src/.*\.cpp$'
+run-clang-tidy -p build -header-filter='.*/include/vinculum/.*' 'src/.*\.cpp$'
 ```
 
 ### Key CMake Options
 - `BUILD_TESTS=ON|OFF` - Enable/disable test building (default: ON)
 - `BUILD_EXAMPLES=ON|OFF` - Enable/disable example programs (default: ON)
-- `PROJECTNAME_NATIVE_ARCH=ON|OFF` - Enable native architecture optimizations (default: ON)
+- `VINCULUM_NATIVE_ARCH=ON|OFF` - Enable native architecture optimizations (default: ON)
 
 ## Code Organization
 
@@ -130,7 +131,7 @@ Uses Google Test (gtest). Tests are organized by component.
 ctest --test-dir build
 
 # Specific test with filter
-./build/test/ProjectNameTests --gtest_filter="*TestName*"
+./build/test/VinculumTests --gtest_filter="*TestName*"
 ```
 
 ## Pull Requests

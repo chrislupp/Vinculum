@@ -1,0 +1,103 @@
+# Papercut Configuration for Project Vinculum
+
+cover_page:
+  enabled: true
+
+  title: "Vinculum"
+
+  authors: |
+    Christopher A. Lupp
+
+  description: |
+    Vinculum is a C++20 library for determining efficient total derivatives
+    of general, tightly coupled MDO systems. It uses graph-based analysis
+    (Tarjan's SCC decomposition, condensation, and relevance filtering) to
+    compute adjoint and forward derivative sweeps.
+
+    This work was created completely outside the author's government
+    employment.
+
+  location: "https://github.com/chrislupp/Vinculum"
+
+  include_toc: true
+  title_font_size: 24
+  text_font_size: 12
+
+  header:
+    enabled: false
+  footer:
+    enabled: true
+    text: |
+      Distribution A: This work has been cleared for public release,
+      distribution unlimited, case number: AFRL-2026-XXXX.
+
+      The views expressed are those of the authors and do not reflect the
+      official guidance or position of the United States Government, the
+      Department of Defense or of the United States Air Force.
+
+      This work was created completely outside the author's government
+      employment.
+
+      Statement from DoD: The Appearance of external hyperlinks does not
+      constitute endorsement by the United States Department of Defense (DoD) of
+      the linked websites, of the information, products, or services contained
+      therein. The DoD does not exercise any editorial, security, or other
+      control over the information you may find at these locations.
+    font_size: 8
+    margins:
+      left: "0.5 in"
+      right: "0.5 in"
+      bottom: "2 in"
+
+output:
+  mode: single
+  directory: ./pa_output
+  filename: vinculum_source.pdf
+
+files:
+  - path: ./
+    include_types: ["h", "cpp", "txt"]
+    exclude:
+      - "./temp/**"
+      - "./.claude/**"
+      - "./build/**"
+      - "./docs/**"
+      - "./cmake-*"
+      - "./build*"
+      - "./Testing/**"
+    title: "Source Code"
+
+  - path: README.md
+    title: "Project Documentation"
+
+syntax_highlighting:
+  enabled: true
+  theme: vscode-light
+
+page:
+  size: Letter
+
+  margins:
+    top: "1 in"
+    bottom: "1 in"
+    left: 2.0
+    right: 2.0
+
+header:
+  enabled: true
+  center: "{filename}"
+  right: "Page {page}/{total}"
+  font_size: 8
+
+footer:
+  enabled: true
+  center: |
+    Distribution A: Distribution Unlimited
+  font_size: 8
+
+metadata:
+  subject: "Paper Cut PA Review"
+  keywords:
+    - source code
+    - papercut
+    - public release

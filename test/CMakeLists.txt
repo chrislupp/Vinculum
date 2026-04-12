@@ -3,14 +3,22 @@ message("Building with tests.")
 find_package(GTest REQUIRED)
 include(GoogleTest)
 
-add_executable(ProjectNameTests
-    test_projectname.cpp
+add_executable(VinculumTests
+    test_graph.cpp
+    test_scc.cpp
+    test_condensation.cpp
+    test_relevance.cpp
+    test_adjoint_feedforward.cpp
+    test_adjoint_coupled.cpp
+    test_forward_feedforward.cpp
+    test_forward_coupled.cpp
+    test_system.cpp
 )
 
-target_link_libraries(ProjectNameTests
-    ProjectName
+target_link_libraries(VinculumTests
+    Vinculum
     GTest::gtest_main
-    ProjectName::compiler_options
+    Vinculum::compiler_options
 )
 
-gtest_discover_tests(ProjectNameTests)
+gtest_discover_tests(VinculumTests)

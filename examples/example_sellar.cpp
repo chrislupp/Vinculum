@@ -28,7 +28,7 @@
 
     Example: Total Derivative Computation on Coupled Sellar Problem
 */
-#include "vinculum/system.h"
+#include "vinculum/derivative_system.h"
 
 #include <cmath>
 #include <iomanip>

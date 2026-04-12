@@ -28,7 +28,7 @@
 
     Example: Total Derivative Computation on Feed-Forward Chains
 */
-#include "vinculum/system.h"
+#include "vinculum/derivative_system.h"
 
 #include <cmath>
 #include <iostream>

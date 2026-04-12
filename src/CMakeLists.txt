@@ -1,5 +1,5 @@
 add_library(Vinculum STATIC
-    system.cpp
+    derivative_system.cpp
     graph.cpp
     scc.cpp
     condensation.cpp

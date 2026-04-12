@@ -28,7 +28,7 @@
 
     Unit Tests for Adjoint Computation on Coupled Systems
 */
-#include "vinculum/system.h"
+#include "vinculum/derivative_system.h"
 
 #include <cmath>
 

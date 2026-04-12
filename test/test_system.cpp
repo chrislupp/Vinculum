@@ -28,7 +28,7 @@
 
     Unit Tests for System API and Error Handling
 */
-#include "vinculum/system.h"
+#include "vinculum/derivative_system.h"
 #include "vinculum/types.h"
 
 #include <gtest/gtest.h>

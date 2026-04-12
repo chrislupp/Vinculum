@@ -26,7 +26,7 @@ jobs:
       with:
         ref: main
         fetch-depth: 0
-        token: ${{ secrets.RELEASE_TOKEN }}
+        token: ${{ secrets.RELEASE_TOKEN || github.token }}
 
     # ── GPG setup for signed commits ─────────────────────────────────
     - name: Generate ephemeral GPG key
@@ -249,12 +249,12 @@ jobs:
         body_path: /tmp/release-notes.md
         prerelease: ${{ steps.version.outputs.is_prerelease }}
       env:
-        GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
 
     # ── Merge back to develop ───────────────────────────────────────
     - name: Merge main back to develop
       env:
-        GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
       run: |
         git fetch origin develop
         git checkout develop

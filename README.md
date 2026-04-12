@@ -1,6 +1,7 @@
 # Vinculum
 
 [![Build and Tests](https://github.com/chrislupp/Vinculum/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/chrislupp/Vinculum/actions/workflows/build.yml)
+[![codecov](https://codecov.io/gh/chrislupp/Vinculum/branch/main/graph/badge.svg)](https://codecov.io/gh/chrislupp/Vinculum)
 
 A C++ library for determining efficient total derivatives of general, tightly coupled MDO systems. goes here.
 

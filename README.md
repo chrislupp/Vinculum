@@ -84,3 +84,9 @@ ctest --test-dir build
 | `BUILD_TESTS` | `ON` | Enable/disable test building |
 | `BUILD_EXAMPLES` | `ON` | Enable/disable example programs |
 | `VINCULUM_NATIVE_ARCH` | `ON` | Enable native architecture optimizations |
+
+## References
+
+The graph-based algorithmic architecture used in Vinculum (Tarjan's SCC detection, DAG condensation, topological ordering, and implicit function theorem solves for coupled groups) follows the approach described by:
+
+> Gallard, F., Barjhoux, P.-J., and Olivanti, R., "A General Architecture for Data Flow Based MDO Formulations Using Graph Theory and the Implicit Function Theorem," *2018 AIAA/ASCE/AHS/ASC Structures, Structural Dynamics, and Materials Conference*, AIAA 2018-0649, 2018. doi: [10.2514/6.2018-0649](https://doi.org/10.2514/6.2018-0649)

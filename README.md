@@ -89,4 +89,4 @@ ctest --test-dir build
 
 The graph-based algorithmic architecture used in Vinculum (Tarjan's SCC detection, DAG condensation, topological ordering, and implicit function theorem solves for coupled groups) follows the approach described by:
 
-> Gallard, F., Barjhoux, P.-J., and Olivanti, R., "A General Architecture for Data Flow Based MDO Formulations Using Graph Theory and the Implicit Function Theorem," *2018 AIAA/ASCE/AHS/ASC Structures, Structural Dynamics, and Materials Conference*, AIAA 2018-0649, 2018. doi: [10.2514/6.2018-0649](https://doi.org/10.2514/6.2018-0649)
+> Gallard, F., Vanaret, C., Guenot, D., Gachelin, V., Lafage, R., Pauwels, B., Barjhoux, P.-J., and Gazaix, A., "GEMS: A Python Library for Automation of Multidisciplinary Design Optimization Process Generation," *2018 AIAA/ASCE/AHS/ASC Structures, Structural Dynamics, and Materials Conference*, AIAA 2018-0657, 2018. doi: [10.2514/6.2018-0657](https://doi.org/10.2514/6.2018-0657)

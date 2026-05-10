@@ -36,6 +36,28 @@ install(TARGETS Vinculum
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
 )
 
+# C API wrapper library
+add_library(VinculumC STATIC vinculum_c.cpp)
+add_library(Vinculum::C ALIAS VinculumC)
+
+target_link_libraries(VinculumC
+    PUBLIC Vinculum
+    PRIVATE project_compiler_options
+)
+
+set_target_properties(VinculumC PROPERTIES
+    VERSION ${PROJECT_VERSION}
+    SOVERSION ${PROJECT_VERSION_MAJOR}
+    EXPORT_NAME C
+)
+
+install(TARGETS VinculumC
+    EXPORT VinculumTargets
+    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+)
+
 # Install headers
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/include/"
     DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"

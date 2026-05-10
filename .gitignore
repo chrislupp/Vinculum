@@ -46,3 +46,7 @@ build/
 CMakeFiles/
 Configuration.cmake
 .vscode/
+
+# Rust
+target/
+Cargo.lock

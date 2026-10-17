@@ -13,6 +13,8 @@ pub struct Variable {
 #[derive(Debug, Clone)]
 pub struct Discipline {
     pub name: String,
+    /// Residual equations R(inputs, outputs)=0 instead of outputs=F(inputs).
+    pub implicit: bool,
     pub inputs: Vec<usize>,
     pub outputs: Vec<usize>,
     input_names: HashMap<String, usize>,
@@ -23,6 +25,7 @@ pub struct Discipline {
 #[derive(Debug, Clone)]
 pub struct Partial {
     pub output: usize,
+    /// Input or (for implicit residuals) unknown output differentiated against.
     pub input: usize,
     pub entries: Vec<(usize, usize, f64)>,
 }
@@ -88,6 +91,7 @@ impl Model {
         let owner = self.disciplines.len();
         let mut d = Discipline {
             name: name.into(),
+            implicit: false,
             inputs: Vec::new(),
             outputs: Vec::new(),
             input_names: HashMap::new(),
@@ -119,6 +123,35 @@ impl Model {
         self.partials.push(Vec::new());
         self.discipline_revision.push(0);
         Ok(())
+    }
+    /// Register one residual equation per output element. Residual derivatives
+    /// may reference either inputs or unknown outputs, without local inversion.
+    pub fn add_implicit_discipline(
+        &mut self,
+        name: &str,
+        inputs: &[(&str, i32)],
+        outputs: &[(&str, i32)],
+    ) -> Result<(), Error> {
+        require(
+            !inputs
+                .iter()
+                .any(|(input, _)| outputs.iter().any(|(output, _)| input == output)),
+            "implicit input and output names must be distinct",
+        )?;
+        self.add_discipline(name, inputs, outputs)?;
+        self.disciplines.last_mut().unwrap().implicit = true;
+        Ok(())
+    }
+    /// Resolve an input connection or an implicit unknown-output derivative.
+    pub fn state_source(&self, variable: usize) -> Option<usize> {
+        if self.disciplines[self.variables[variable].owner]
+            .outputs
+            .contains(&variable)
+        {
+            Some(variable)
+        } else {
+            self.source[variable]
+        }
     }
     pub fn connect(&mut self, sd: &str, sv: &str, td: &str, tv: &str) -> Result<(), Error> {
         self.mutable()?;
@@ -186,7 +219,7 @@ impl Model {
             .flat_map(|c| (0..rows).map(move |r| (r, c, data[r * cols + c])))
             .filter(|e| e.2 != 0.0)
             .collect();
-        self.set_entries(disc, out, input, rows, cols, entries)
+        self.set_entries(disc, out, input, rows, cols, entries, false)
     }
     #[allow(clippy::too_many_arguments)]
     pub fn set_partial_sparse(
@@ -212,8 +245,62 @@ impl Model {
         let entries = (0..values.len())
             .map(|i| (ri[i] as usize, ci[i] as usize, values[i]))
             .collect();
-        self.set_entries(disc, out, input, rows as usize, cols as usize, entries)
+        self.set_entries(
+            disc,
+            out,
+            input,
+            rows as usize,
+            cols as usize,
+            entries,
+            false,
+        )
     }
+    pub fn set_residual_partial_dense(
+        &mut self,
+        disc: &str,
+        out: &str,
+        wrt: &str,
+        rows: usize,
+        cols: usize,
+        data: &[f64],
+    ) -> Result<(), Error> {
+        require(
+            rows.checked_mul(cols) == Some(data.len()),
+            "partial data length mismatch",
+        )?;
+        let entries = (0..rows)
+            .flat_map(|r| (0..cols).map(move |c| (r, c, data[r * cols + c])))
+            .filter(|e| e.2 != 0.0)
+            .collect();
+        self.set_entries(disc, out, wrt, rows, cols, entries, true)
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_residual_partial_sparse(
+        &mut self,
+        disc: &str,
+        out: &str,
+        wrt: &str,
+        rows: i32,
+        cols: i32,
+        ri: &[i32],
+        ci: &[i32],
+        values: &[f64],
+    ) -> Result<(), Error> {
+        require(rows > 0 && cols > 0, "partial dimensions must be positive")?;
+        require(
+            ri.len() == values.len() && ci.len() == values.len(),
+            "triplet length mismatch",
+        )?;
+        require(
+            ri.iter().all(|&r| r >= 0 && r < rows) && ci.iter().all(|&c| c >= 0 && c < cols),
+            "partial index out of bounds",
+        )?;
+        let entries = (0..values.len())
+            .map(|i| (ri[i] as usize, ci[i] as usize, values[i]))
+            .collect();
+        self.set_entries(disc, out, wrt, rows as usize, cols as usize, entries, true)
+    }
+    #[allow(clippy::too_many_arguments)]
     fn set_entries(
         &mut self,
         disc: &str,
@@ -222,9 +309,17 @@ impl Model {
         rows: usize,
         cols: usize,
         mut entries: Vec<(usize, usize, f64)>,
+        residual: bool,
     ) -> Result<(), Error> {
         let ov = self.id(disc, out, true)?;
-        let iv = self.id(disc, input, false)?;
+        let owner = self.variables[ov].owner;
+        require(self.disciplines[owner].implicit == residual, "use residual partial registration for implicit disciplines and output partial registration for explicit disciplines")?;
+        let iv = if residual {
+            self.id(disc, input, false)
+                .or_else(|_| self.id(disc, input, true))?
+        } else {
+            self.id(disc, input, false)?
+        };
         require(
             self.variables[ov].size == rows && self.variables[iv].size == cols,
             "partial shape mismatch",

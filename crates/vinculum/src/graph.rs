@@ -83,7 +83,9 @@ impl Graph {
                     size += model.variables[ov].size;
                 }
             }
-            let coupled = discs.len() > 1 || adjacency[discs[0]].contains(&discs[0]);
+            let coupled = discs.len() > 1
+                || adjacency[discs[0]].contains(&discs[0])
+                || model.disciplines[discs[0]].implicit;
             groups.push(Group {
                 discs,
                 size,

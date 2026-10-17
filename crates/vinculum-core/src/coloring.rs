@@ -106,7 +106,22 @@ fn reachability(
 /// General residual dependency inference; explicit structural zeros count.
 pub fn residual_pattern(a: &Matrix, b: &Matrix, c: &Matrix, d: &Matrix) -> Vec<Vec<bool>> {
     let mut dependencies = vec![Vec::new(); a.nrows()];
-    a.for_each(|r, c, _| dependencies[c].push(r));
+    // A nonzero diagonal permits directed dependency traversal (including
+    // inverse fill along paths). Otherwise equation/unknown matching may be a
+    // permutation: conservatively close each undirected matrix block instead.
+    let mut diagonal = vec![false; a.nrows()];
+    a.for_each(|r, c, v| {
+        if r == c && v != 0.0 {
+            diagonal[r] = true;
+        }
+    });
+    let directed = diagonal.iter().all(|value| *value);
+    a.for_each(|r, c, _| {
+        dependencies[c].push(r);
+        if !directed {
+            dependencies[r].push(c);
+        }
+    });
     let mut starts = vec![Vec::new(); b.ncols()];
     b.for_each(|r, c, _| starts[c].push(r));
     let mut responses = vec![Vec::new(); c.nrows()];
@@ -128,6 +143,12 @@ pub fn model_pattern(
     nx: usize,
     opaque_discs: &[usize],
 ) -> Vec<Vec<bool>> {
+    // Residual row ordering is independent of unknown ordering, so directed
+    // explicit dependency traversal cannot infer inverse fill safely. Dense
+    // total support preserves correctness for implicit systems under coloring.
+    if model.disciplines.iter().any(|d| d.implicit) {
+        return vec![vec![true; nx]; nf];
+    }
     let mut dependencies = vec![Vec::new(); model.states];
     let mut starts = vec![Vec::new(); nx];
     let mut add = |output: usize, input: usize, r: usize, c: usize| {

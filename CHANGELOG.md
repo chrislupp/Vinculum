@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Native implicit discipline registration and residual partials with respect to inputs and unknown outputs, used directly by graph and UDE forward/adjoint solves
+- Regression coverage for locally singular but globally invertible residual systems, permutation Jacobians, mixed explicit/implicit models, and residual update invalidation
 - Two-dimensional discipline/coupling-width benchmark sweep with matched coloring, cold/cached scaling plots, speedup heatmaps, and reproducible CSV results
 - Scalable feed-forward chains with a cycle confined to the final two disciplines, independent derivative validation, and matched graph/UDE runtime comparisons
 - Optional forward/reverse/automatic coloring for the graph solver, using the same conservative structural reachability and greedy seed compression as the UDE

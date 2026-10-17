@@ -1,0 +1,33 @@
+{
+  "date": "2026-09-30",
+  "cpu": "Apple M1 Pro",
+  "logical_cpus": 10,
+  "memory_bytes": 17179869184,
+  "os": "macOS 27.0 (26A428)",
+  "compiler": "rustc 1.97.1 (8bab26f4f), LLVM 22.1.8",
+  "target": "aarch64-apple-darwin",
+  "profile": {
+    "name": "release",
+    "lto": "thin",
+    "codegen_units": 1
+  },
+  "RUSTFLAGS": null,
+  "CARGO_BUILD_RUSTFLAGS": null,
+  "power": "AC attached",
+  "samples": 5,
+  "target_sample_ms": 100,
+  "warmup_invocations": 2,
+  "base_commit": "1ca1a6be7e6e7a4f0b667db4a01c10cf6c54c737",
+  "working_tree": "Rust migration, shared coloring, scalable tail-cycle fixture; uncommitted",
+  "binary_sha256": "1d622e3df1edf1894208cc72b0bd72573fab349c0eed478bdf5b80e52dfb09c9",
+  "commands": [
+    "target/release/examples/scaling --disciplines 4,8,16 --inputs 32 --outputs 32 --coupling-width 2048 --coupling-block 512 --topologies tail-cycle --patterns dense --methods graph,graph-colored,sparse-batch,sparse-colored --graph-directions forward --scopes cold-query,cached-query --samples 5 --sample-ms 100 --csv benchmarks/results/2026-09-30-tail-cycle.csv"
+  ],
+  "model_count": 3,
+  "timing_entries": 24,
+  "max_abs_error": 1.045830089e-13,
+  "coloring_comparison": "Both methods use identical shared greedy coloring and matched seed counts; coloring prepared inside cold scope and reused in cached scope.",
+  "global_state_policy": "UDE includes 32 design-distribution outputs and 32 response outputs in addition to all coupling outputs; graph factors only coupled SCCs.",
+  "timing": "sequential adaptive batches; median/p10/p90 of batch means; interactive unpinned machine",
+  "topology": "Feed-forward prefix of N-2 computational disciplines, with one feedback edge from the last discipline to the penultimate; exactly one coupled SCC of 4096 states."
+}

@@ -17,13 +17,10 @@ coverage:
         threshold: 1%
 
 ignore:
-  - "test/**/*"
-  - "examples/**/*"
-  - "**/test_*.cpp"
-  - "**/*_test.cpp"
-  - "build/**/*"
-  - "cmake-build-*/**/*"
-  - "scripts/**/*"
+  - "crates/**/tests/**/*"
+  - "crates/**/examples/**/*"
+  - "crates/**/benches/**/*"
+  - "target/**/*"
 
 comment:
   layout: "reach,diff,flags,tree"

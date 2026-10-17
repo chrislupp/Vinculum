@@ -122,8 +122,8 @@ jobs:
     - name: Calculate version
       id: version
       run: |
-        # Read current version from CMakeLists.txt
-        CURRENT=$(grep -oP 'VERSION\s+\K[0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt | head -1)
+        # Read the shared Rust workspace version
+        CURRENT=$(sed -n 's/^version = "\([^" ]*\)"/\1/p' Cargo.toml | head -n1)
         IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
         echo "Current version: ${MAJOR}.${MINOR}.${PATCH}"
 
@@ -160,19 +160,15 @@ jobs:
         echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
         echo "New version: ${NEW_VERSION}, Tag: ${TAG_VERSION}"
 
-    # ── Update copyright years and source version headers (stable releases only)
-    - name: Update copyright years and version headers
-      if: steps.labels.outputs.is_release == 'true'
-      run: python3 scripts/update_copyright.py --version ${{ steps.version.outputs.new_version }} .
+    - name: Update Rust workspace version
+      uses: dtolnay/rust-toolchain@stable
 
-    # ── Update CMakeLists.txt version ────────────────────────────────
-    - name: Update CMakeLists.txt version
+    - name: Bump Cargo workspace version
+      env:
+        NEW_VERSION: ${{ steps.version.outputs.new_version }}
       run: |
-        NEW_VERSION="${{ steps.version.outputs.new_version }}"
-        sed -i 's/\(VERSION\s\+\)[0-9]\+\.[0-9]\+\.[0-9]\+/\1'"$NEW_VERSION"'/' CMakeLists.txt
-
-        echo "CMakeLists.txt updated:"
-        grep "VERSION" CMakeLists.txt | head -1
+        sed -i "s/^version = \".*\"/version = \"${NEW_VERSION}\"/" Cargo.toml
+        cargo update --workspace
 
     # ── Update CHANGELOG.md ──────────────────────────────────────────
     - name: Update CHANGELOG.md

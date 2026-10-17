@@ -1,0 +1,36 @@
+{
+  "date": "2026-09-30",
+  "cpu": "Apple M1 Pro",
+  "logical_cpus": 10,
+  "memory_bytes": 17179869184,
+  "os": "macOS 27.0 (26A428)",
+  "compiler": "rustc 1.97.1 (8bab26f4f 2026-07-14), LLVM 22.1.8",
+  "target": "aarch64-apple-darwin",
+  "profile": {
+    "name": "release",
+    "lto": "thin",
+    "codegen_units": 1
+  },
+  "RUSTFLAGS": null,
+  "CARGO_BUILD_RUSTFLAGS": null,
+  "power": "AC attached",
+  "samples": 15,
+  "target_sample_ms": 10,
+  "dense_max_states": 512,
+  "base_commit": "1ca1a6be7e6e7a4f0b667db4a01c10cf6c54c737",
+  "working_tree": "Rust migration plus new scalable benchmarks, uncommitted",
+  "binary_sha256": "0ed4448160e5dc33df42fe4e5ce8f7551f378282291bfb1ce35f96af4525e7da",
+  "commands": [
+    "target/release/examples/scaling --disciplines 8,32,128 --inputs 8 --outputs 8 --csv benchmarks/results/2026-09-30-depth.csv",
+    "target/release/examples/scaling --disciplines 32 --inputs 4,16 --outputs 4,16 --csv benchmarks/results/2026-09-30-width.csv",
+    "target/release/examples/scaling --disciplines 8,32,128 --inputs 64 --outputs 64 --patterns separable --methods graph,sparse-batch,sparse-colored,sparse-auto --csv benchmarks/results/2026-09-30-wide.csv"
+  ],
+  "entry_counts": {
+    "depth": 276,
+    "width": 352,
+    "wide": 78
+  },
+  "model_count": 34,
+  "max_abs_error": 4.440892099e-16,
+  "timing": "sequential adaptive batches; median/p10/p90 of batch means; unpinned interactive machine"
+}

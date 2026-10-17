@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Two-dimensional discipline/coupling-width benchmark sweep with matched coloring, cold/cached scaling plots, speedup heatmaps, and reproducible CSV results
+- Scalable feed-forward chains with a cycle confined to the final two disciplines, independent derivative validation, and matched graph/UDE runtime comparisons
+- Optional forward/reverse/automatic coloring for the graph solver, using the same conservative structural reachability and greedy seed compression as the UDE
+- Large coupling benchmarks with independent state and seed dimensions, dense mixing blocks, cyclic rings, SCC-size reporting, and matched colored/uncolored timing scopes
+- Scalable Rust benchmark example with independent discipline/input/output dimensions, chain and coupled-pair workloads, analytic derivative checks, CSV timings, and UDE optimization ablations
+- Independent global UDE crate with naive and optimized presets, optional coloring, LU reuse, batched RHS, and operation counts
+- Shared indexed Rust model and sparse CSC matrix storage with faer dense/sparse LU
+- Reusable UDE workspaces and independent control of benchmark optimizations
+- Rust graph solver with iterative SCC condensation, relevance filtering, batched sweeps, callbacks for acyclic disciplines, and cached local factorizations
+- Rust tests for numerical agreement, sparse storage scaling, deep graph chains, callback routing, cache invalidation, and workspace reuse
+- Cargo workspace, locked dependencies, cross-platform Rust CI, and thin LTO release profile
+- Comparison benchmarks that separately report cold numeric assembly, cached queries, preparation, and buffer reuse
+
+### Changed
+- Replaced the original C++ graph implementation and Rust FFI bindings with Rust
+- Migrated build, examples, documentation, and release versioning from CMake to Cargo
+
+### Removed
+- C++ sources/headers, C API, Eigen dependencies, native build scripts, CMake files, and C++ CI jobs
+
 ## [0.1.0] - 2026-04-12
 
 ### Added

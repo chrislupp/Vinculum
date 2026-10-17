@@ -1,92 +1,122 @@
 # Vinculum
 
 [![Build and Tests](https://github.com/chrislupp/Vinculum/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/chrislupp/Vinculum/actions/workflows/build.yml)
-[![codecov](https://codecov.io/gh/chrislupp/Vinculum/branch/main/graph/badge.svg)](https://codecov.io/gh/chrislupp/Vinculum)
 
-A C++ library for determining efficient total derivatives of general, tightly coupled MDO systems.
+A Rust workspace for total derivatives of coupled multidisciplinary systems.
+All numerical implementations and dependencies are Rust. No C/C++ compiler,
+Eigen installation, native bindings, or CMake build is required.
 
-## Overview
+| Crate | Method |
+| --- | --- |
+| `vinculum` | Graph-enhanced forward and adjoint sweeps with SCC condensation and relevance filtering |
+| `vinculum-ude` | Global unified derivative equations, with independently optional coloring, factor reuse, and batched solves |
+| `vinculum-core` | Shared indexed model, sparse CSC matrices, and faer dense/sparse LU kernels |
 
-Vinculum computes total derivatives across multidisciplinary systems using coupled adjoint and forward mode solvers. It automatically constructs a directed graph from discipline I/O connections, detects strongly connected components (coupled groups) via Tarjan's algorithm, and prunes irrelevant disciplines with bidirectional BFS relevance filtering.
+The graph solver handles acyclic disciplines with sparse partial products and
+solves coupled SCCs locally. It batches derivative seeds, caches query plans,
+reuses scratch buffers, and shares cached LU factors between forward and reverse
+queries. Updating partials invalidates factors for affected groups. The SCC
+search is iterative, so deep discipline chains do not consume the call stack.
+Optional coloring compresses forward or reverse seeds using the same
+conservative sparsity inference and greedy coloring kernels as the UDE.
+`compute_totals_with_options(..., vinculum::Options { direction, coloring })`
+returns totals and operation counts. Existing forward/adjoint calls remain
+uncolored; automatic direction is available through the options API.
 
-Key features:
-- **Adjoint (reverse) mode** — backward sweep with chain rule for feed-forward groups and SparseLU for coupled groups
-- **Forward mode** — forward sweep with Jacobian-vector products
-- **Black-box solver callbacks** — custom linear solves for disciplines with proprietary internals
-- **Dual partial derivative API** — Eigen sparse matrices or raw triplet data
+The UDE solver retains every discipline in one global residual system. Its model
+adapter assembles directly into sparse CSC storage. `Options::default()` is a
+naive dense, scalar-seed baseline; `Options::optimized()` selects sparse LU,
+automatic direction, coloring, batched seeds, and factor reuse. All options are
+independent. A prepared plan with `solve_into` reuses caller-owned workspaces.
+See the [UDE API and benchmarking guide](crates/vinculum-ude/README.md).
 
-## Quick Start
+## Build and test
 
-```bash
-# Configure and build
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
+Install a current stable Rust toolchain (Rust 1.87 or later).
 
-# Run tests
-ctest --test-dir build
+```sh
+cargo test --locked --workspace --all-features
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+cargo fmt --all -- --check
+cargo run -p vinculum --example sellar --release
 ```
 
-### Minimal Example
+The graph crate keeps the existing Rust model-building API:
 
-```cpp
-#include "vinculum/system.h"
+```rust
+use vinculum::System;
 
-int main() {
-    using namespace vinculum;
-
-    // Two-discipline feed-forward chain: x -> y -> f
-    System sys;
-    sys.add_discipline("D1", {{"x", 2}}, {{"y", 3}});
-    sys.add_discipline("D2", {{"y", 3}}, {{"f", 1}});
-    sys.connect("D1", "y", "D2", "y");
-    sys.add_design_variable("D1", "x");
-    sys.add_response("D2", "f");
-    sys.setup();
-
-    // Set partial derivatives
-    DenseMat dy_dx(3, 2);
-    dy_dx << 1.0, 2.0, 3.0, 4.0, 5.0, 6.0;
-    sys.set_partial("D1", "y", "x", dy_dx.sparseView());
-
-    DenseMat df_dy(1, 3);
-    df_dy << 1.0, 0.5, 0.25;
-    sys.set_partial("D2", "f", "y", df_dy.sparseView());
-
-    // Compute total derivative df/dx
-    auto result = sys.compute_totals("D2", "f", "D1", "x");
-}
+let mut sys = System::new();
+sys.add_discipline("D1", &[("x", 1)], &[("y", 1)])?;
+sys.add_discipline("D2", &[("y", 1)], &[("f", 1)])?;
+sys.connect("D1", "y", "D2", "y")?;
+sys.add_design_variable("D1", "x")?;
+sys.add_response("D2", "f")?;
+sys.setup()?;
+sys.set_partial_dense("D1", "y", "x", 1, 1, &[3.0])?;
+sys.set_partial_dense("D2", "f", "y", 1, 1, &[2.0])?;
+let totals = sys.compute_totals("D2", "f", "D1", "x")?;
+assert_eq!(totals.data, vec![6.0]);
+# Ok::<(), vinculum::VinculumError>(())
 ```
 
-## Requirements
+Inputs not designated as design variables are held constant. Missing partials
+are zero. Matrices returned by the graph API are column-major, with
+`to_ndarray()` for an owned ndarray copy. Both solvers expect partial derivatives at
+an already converged operating point; neither evaluates the nonlinear model.
 
-- CMake 3.20+
-- C++20 compatible compiler (e.g., GCC 12+, Clang 16+)
-- Eigen3 3.4+
-- GTest (for unit tests)
+## Benchmarks
 
-## Building
+Both methods use identical model data and the same Rust factorization kernels.
+Every benchmark configuration checks its derivatives before timing.
 
-```bash
-# Configure
-cmake -B build -DCMAKE_BUILD_TYPE=Release
+The [scalable benchmark example](benchmarks/README.md) independently varies
+discipline count and input/output width, with feed-forward chains, coupled
+pairs, and separable or dense local derivatives. It records CSV timings for
+colored/uncolored graph sweeps and seven UDE approaches. Independent coupling
+width can make the state solve much larger than the requested total Jacobian:
 
-# Build
-cmake --build build
+```sh
+cargo run --release --locked -p vinculum-ude --example scaling -- \
+  --disciplines 8,32,128 --inputs 8 --outputs 8 --csv depth.csv
 
-# Run tests
-ctest --test-dir build
+cargo run --release --locked -p vinculum-ude --example scaling -- \
+  --disciplines 8 --inputs 32 --outputs 32 \
+  --coupling-width 2048,4096 --coupling-block 512 \
+  --topologies pairs --patterns dense \
+  --methods graph,graph-colored,sparse-batch,sparse-colored \
+  --graph-directions forward --scopes cold-query,cached-query \
+  --samples 5 --sample-ms 100 --csv large-coupling.csv
 ```
 
-### CMake Options
+```sh
+# Validate every benchmark without collecting timing samples.
+cargo bench --locked -p vinculum-ude --all-features --bench comparison -- --test
 
-| Option | Default | Description |
-|--------|---------|-------------|
-| `BUILD_TESTS` | `ON` | Enable/disable test building |
-| `BUILD_EXAMPLES` | `ON` | Enable/disable example programs |
-| `VINCULUM_NATIVE_ARCH` | `ON` | Enable native architecture optimizations |
+# Short pilot comparison at 16 independent coupled components.
+cargo bench --locked -p vinculum-ude --all-features --bench comparison -- \
+  'separable_coupled/16/(graph|ude-query/SparseLu/Forward/(None|Greedy)/reuse=(false|true)/batch=false|ude-workspace/SparseLu/Auto/Greedy/reuse=true/batch=true)' \
+  --warm-up-time 0.1 --measurement-time 0.2
+
+# Full option matrix (long run).
+cargo bench --locked -p vinculum-ude --all-features --bench comparison
+```
+
+Graph `cold` timings rebuild numeric LU factors; graph `query` timings reuse
+cached factors. Colored graph cold timings also rebuild coloring, as colored
+UDE queries do. UDE `query` includes global assembly and preparation;
+`linearized` excludes assembly; `prepared` excludes preparation;
+`workspace` also reuses output/scratch allocations. Compare cold with cold,
+and cached with prepared, rather than treating their different costs as
+interchangeable. Criterion reports are written to `target/criterion`.
+
+Release builds use thin LTO and one code generation unit. Backend performance
+depends on problem size and sparsity; the optimized UDE preset is a useful
+starting point, while the benchmark controls let you measure alternatives.
 
 ## References
 
-The graph-based algorithmic architecture used in Vinculum (Tarjan's SCC detection, DAG condensation, topological ordering, and implicit function theorem solves for coupled groups) follows the approach described by:
-
-> Gallard, F., Vanaret, C., Guenot, D., Gachelin, V., Lafage, R., Pauwels, B., Barjhoux, P.-J., and Gazaix, A., "GEMS: A Python Library for Automation of Multidisciplinary Design Optimization Process Generation," *2018 AIAA/ASCE/AHS/ASC Structures, Structural Dynamics, and Materials Conference*, AIAA 2018-0657, 2018. doi: [10.2514/6.2018-0657](https://doi.org/10.2514/6.2018-0657)
+Graph-based SCC condensation and coupled residual differentiation follow the
+architecture described in Gallard et al., “GEMS: A Python Library for Automation
+of Multidisciplinary Design Optimization Process Generation,” AIAA 2018-0657,
+[doi:10.2514/6.2018-0657](https://doi.org/10.2514/6.2018-0657).

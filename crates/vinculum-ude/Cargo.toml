@@ -1,0 +1,29 @@
+[package]
+name = "vinculum-ude"
+version.workspace = true
+edition.workspace = true
+description = "Global unified derivative equation solver and benchmarks for Vinculum"
+license = "Apache-2.0"
+
+[features]
+default = ["sparse", "graph-comparison"]
+# Pure Rust sparse LU backend.
+sparse = []
+# Optional comparisons with the Rust graph solver.
+graph-comparison = ["dep:vinculum"]
+
+[dependencies]
+nalgebra.workspace = true
+vinculum-core = { path = "../vinculum-core" }
+vinculum = { path = "../vinculum", optional = true }
+
+[dev-dependencies]
+criterion = "0.5"
+
+[[bench]]
+name = "comparison"
+harness = false
+
+[[example]]
+name = "scaling"
+required-features = ["graph-comparison"]

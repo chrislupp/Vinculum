@@ -9,9 +9,9 @@ cover_page:
     Christopher A. Lupp
 
   description: |
-    Vinculum is a C++20 library for determining efficient total derivatives
+    Vinculum is a Rust library for determining efficient total derivatives
     of general, tightly coupled MDO systems. It uses graph-based analysis
-    (Tarjan's SCC decomposition, condensation, and relevance filtering) to
+    (iterative SCC decomposition, condensation, and relevance filtering) to
     compute adjoint and forward derivative sweeps.
 
     This work was created completely outside the author's government
@@ -56,7 +56,7 @@ output:
 
 files:
   - path: ./
-    include_types: ["h", "cpp", "txt"]
+    include_types: ["rs", "toml"]
     exclude:
       - "./temp/**"
       - "./.claude/**"

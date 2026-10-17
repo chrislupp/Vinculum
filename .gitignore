@@ -50,3 +50,4 @@ Configuration.cmake
 # Rust
 target/
 Cargo.lock
+!/Cargo.lock

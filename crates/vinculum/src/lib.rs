@@ -1,390 +1,640 @@
-mod ffi;
+//! Graph-enhanced derivatives, implemented entirely in Rust.
+#![forbid(unsafe_code)]
+#![doc = include_str!("../../../README.md")]
+mod graph;
 
-use std::ffi::CString;
-use std::fmt;
-use std::os::raw::c_int;
+use graph::Graph;
+use std::collections::{BTreeMap, HashMap};
+use vinculum_core::coloring::{model_pattern, SeedPlan};
+pub use vinculum_core::Error as VinculumError;
+use vinculum_core::{require, Factorization, Mat, Matrix, Model};
+pub use vinculum_core::{Coloring, Direction};
 
-use ndarray::Array2;
-
-#[derive(Debug)]
-pub struct VinculumError(String);
-
-impl fmt::Display for VinculumError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.0)
-    }
-}
-
-impl std::error::Error for VinculumError {}
-
-fn last_error() -> String {
-    unsafe {
-        let ptr = ffi::vinculum_last_error();
-        if ptr.is_null() {
-            "unknown error".to_string()
-        } else {
-            std::ffi::CStr::from_ptr(ptr)
-                .to_string_lossy()
-                .into_owned()
-        }
-    }
-}
-
-fn check(rc: c_int) -> Result<(), VinculumError> {
-    if rc == 0 {
-        Ok(())
-    } else {
-        Err(VinculumError(last_error()))
-    }
-}
-
+#[derive(Debug, Clone)]
 pub struct DenseMatrix {
     pub rows: usize,
     pub cols: usize,
+    /// Column-major response-by-design-variable values.
     pub data: Vec<f64>,
 }
-
 impl DenseMatrix {
-    pub fn to_ndarray(&self) -> Array2<f64> {
-        Array2::from_shape_fn((self.rows, self.cols), |(r, c)| {
+    pub fn to_ndarray(&self) -> ndarray::Array2<f64> {
+        ndarray::Array2::from_shape_fn((self.rows, self.cols), |(r, c)| {
             self.data[c * self.rows + r]
         })
     }
 }
 
+type Callback = Box<dyn Fn(&[f64]) -> Vec<f64> + Send + Sync>;
+
+/// Coloring is optional; Auto chooses the direction with fewer seed groups.
+#[derive(Debug, Clone, Copy)]
+pub struct Options {
+    pub direction: Direction,
+    pub coloring: Coloring,
+}
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            direction: Direction::Auto,
+            coloring: Coloring::None,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Stats {
+    pub direction: Direction,
+    pub seed_count: usize,
+    /// Local coupled SCC solve calls, excluding callback products.
+    pub linear_solve_calls: usize,
+    pub factorizations: usize,
+    pub coloring_preparations: usize,
+}
+pub struct SolveResult {
+    pub totals: DenseMatrix,
+    pub stats: Stats,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum QueryKey {
+    Block(usize, usize),
+    AllDesigns(usize),
+    AllResponses(usize),
+}
+struct Query {
+    relevant: Vec<bool>,
+    responses: Vec<usize>,
+    designs: Vec<usize>,
+    nf: usize,
+    nx: usize,
+    revision: u64,
+    pattern: Option<Vec<Vec<bool>>>,
+    seeds: SeedPlan,
+}
+
+/// SCC condensation, relevance filtering, and forward/reverse sweeps. Coupled
+/// LU factors and query plans are cached; partial updates invalidate factors.
+#[derive(Default)]
 pub struct System {
-    ptr: *mut ffi::VinculumSystem,
+    model: Model,
+    graph: Option<Graph>,
+    factors: Vec<Option<(u64, Factorization)>>,
+    scratch: Vec<Mat<f64>>,
+    queries: HashMap<(QueryKey, Direction, Coloring), Query>,
+    forward_callbacks: HashMap<usize, Callback>,
+    reverse_callbacks: HashMap<usize, Callback>,
+    factorization_count: usize,
 }
 
 impl System {
     pub fn new() -> Self {
-        let ptr = unsafe { ffi::vinculum_system_create() };
-        assert!(!ptr.is_null(), "failed to allocate VinculumSystem");
-        Self { ptr }
+        Self::default()
     }
-
     pub fn add_discipline(
         &mut self,
         name: &str,
         inputs: &[(&str, i32)],
         outputs: &[(&str, i32)],
     ) -> Result<(), VinculumError> {
-        let c_name = CString::new(name).unwrap();
-
-        let c_in_names: Vec<CString> = inputs.iter().map(|(n, _)| CString::new(*n).unwrap()).collect();
-        let c_in_ptrs: Vec<*const i8> = c_in_names.iter().map(|s| s.as_ptr()).collect();
-        let in_sizes: Vec<c_int> = inputs.iter().map(|(_, s)| *s as c_int).collect();
-
-        let c_out_names: Vec<CString> = outputs.iter().map(|(n, _)| CString::new(*n).unwrap()).collect();
-        let c_out_ptrs: Vec<*const i8> = c_out_names.iter().map(|s| s.as_ptr()).collect();
-        let out_sizes: Vec<c_int> = outputs.iter().map(|(_, s)| *s as c_int).collect();
-
-        check(unsafe {
-            ffi::vinculum_add_discipline(
-                self.ptr,
-                c_name.as_ptr(),
-                c_in_ptrs.as_ptr(),
-                in_sizes.as_ptr(),
-                inputs.len() as c_int,
-                c_out_ptrs.as_ptr(),
-                out_sizes.as_ptr(),
-                outputs.len() as c_int,
-            )
-        })
+        self.model.add_discipline(name, inputs, outputs)
     }
-
-    pub fn connect(
-        &mut self,
-        src_disc: &str,
-        src_var: &str,
-        tgt_disc: &str,
-        tgt_var: &str,
-    ) -> Result<(), VinculumError> {
-        let c_sd = CString::new(src_disc).unwrap();
-        let c_sv = CString::new(src_var).unwrap();
-        let c_td = CString::new(tgt_disc).unwrap();
-        let c_tv = CString::new(tgt_var).unwrap();
-        check(unsafe {
-            ffi::vinculum_connect(
-                self.ptr,
-                c_sd.as_ptr(),
-                c_sv.as_ptr(),
-                c_td.as_ptr(),
-                c_tv.as_ptr(),
-            )
-        })
+    pub fn connect(&mut self, sd: &str, sv: &str, td: &str, tv: &str) -> Result<(), VinculumError> {
+        self.model.connect(sd, sv, td, tv)
     }
-
-    pub fn add_design_variable(&mut self, disc: &str, var: &str) -> Result<(), VinculumError> {
-        let c_d = CString::new(disc).unwrap();
-        let c_v = CString::new(var).unwrap();
-        check(unsafe {
-            ffi::vinculum_add_design_variable(self.ptr, c_d.as_ptr(), c_v.as_ptr())
-        })
+    pub fn add_design_variable(&mut self, d: &str, v: &str) -> Result<(), VinculumError> {
+        self.model.add_design_variable(d, v)
     }
-
-    pub fn add_response(&mut self, disc: &str, var: &str) -> Result<(), VinculumError> {
-        let c_d = CString::new(disc).unwrap();
-        let c_v = CString::new(var).unwrap();
-        check(unsafe {
-            ffi::vinculum_add_response(self.ptr, c_d.as_ptr(), c_v.as_ptr())
-        })
+    pub fn add_response(&mut self, d: &str, v: &str) -> Result<(), VinculumError> {
+        self.model.add_response(d, v)
     }
-
     pub fn setup(&mut self) -> Result<(), VinculumError> {
-        check(unsafe { ffi::vinculum_setup(self.ptr) })
+        self.model.setup()?;
+        let graph = Graph::new(&self.model);
+        self.factors = (0..graph.groups.len()).map(|_| None).collect();
+        self.scratch = (0..graph.groups.len()).map(|_| Mat::new()).collect();
+        self.graph = Some(graph);
+        Ok(())
     }
-
+    #[allow(clippy::too_many_arguments)]
     pub fn set_partial_sparse(
         &mut self,
-        disc: &str,
-        out_var: &str,
-        in_var: &str,
-        rows: i32,
-        cols: i32,
-        row_indices: &[i32],
-        col_indices: &[i32],
-        values: &[f64],
+        d: &str,
+        o: &str,
+        i: &str,
+        r: i32,
+        c: i32,
+        ri: &[i32],
+        ci: &[i32],
+        v: &[f64],
     ) -> Result<(), VinculumError> {
-        let c_d = CString::new(disc).unwrap();
-        let c_o = CString::new(out_var).unwrap();
-        let c_i = CString::new(in_var).unwrap();
-        check(unsafe {
-            ffi::vinculum_set_partial(
-                self.ptr,
-                c_d.as_ptr(),
-                c_o.as_ptr(),
-                c_i.as_ptr(),
-                rows as c_int,
-                cols as c_int,
-                row_indices.as_ptr(),
-                col_indices.as_ptr(),
-                values.as_ptr(),
-                values.len() as c_int,
-            )
-        })
+        self.model.set_partial_sparse(d, o, i, r, c, ri, ci, v)
     }
-
     pub fn set_partial_dense(
         &mut self,
-        disc: &str,
-        out_var: &str,
-        in_var: &str,
-        rows: usize,
-        cols: usize,
-        data: &[f64],
+        d: &str,
+        o: &str,
+        i: &str,
+        r: usize,
+        c: usize,
+        v: &[f64],
     ) -> Result<(), VinculumError> {
-        let mut ri = Vec::new();
-        let mut ci = Vec::new();
-        let mut vals = Vec::new();
-        for r in 0..rows {
-            for c in 0..cols {
-                let v = data[r * cols + c];
-                if v != 0.0 {
-                    ri.push(r as i32);
-                    ci.push(c as i32);
-                    vals.push(v);
-                }
-            }
+        self.model.set_partial_dense(d, o, i, r, c, v)
+    }
+
+    /// Register a Jacobian-vector product for an acyclic discipline. Input and
+    /// output vectors concatenate variables in discipline registration order.
+    pub fn set_forward_solver(
+        &mut self,
+        disc: &str,
+        solver: impl Fn(&[f64]) -> Vec<f64> + Send + Sync + 'static,
+    ) -> Result<(), VinculumError> {
+        let id = self.callback_id(disc)?;
+        self.forward_callbacks.insert(id, Box::new(solver));
+        self.clear_coloring_plans();
+        Ok(())
+    }
+    /// Register a transpose-Jacobian-vector product for an acyclic discipline.
+    pub fn set_adjoint_solver(
+        &mut self,
+        disc: &str,
+        solver: impl Fn(&[f64]) -> Vec<f64> + Send + Sync + 'static,
+    ) -> Result<(), VinculumError> {
+        let id = self.callback_id(disc)?;
+        self.reverse_callbacks.insert(id, Box::new(solver));
+        self.clear_coloring_plans();
+        Ok(())
+    }
+    fn callback_id(&self, disc: &str) -> Result<usize, VinculumError> {
+        require(self.model.ready, "call setup before registering a solver")?;
+        let id = self.model.discipline_id(disc)?;
+        require(
+            !self.graph.as_ref().unwrap().groups[self.graph.as_ref().unwrap().component[id]]
+                .coupled,
+            "coupled groups require explicit partials",
+        )?;
+        Ok(id)
+    }
+    /// Cumulative numerical LU builds, useful when checking cache reuse.
+    pub fn factorization_count(&self) -> usize {
+        self.factorization_count
+    }
+    /// Clear numeric factors to measure cold queries without rebuilding topology.
+    pub fn clear_factorizations(&mut self) {
+        for f in &mut self.factors {
+            *f = None;
         }
-        self.set_partial_sparse(disc, out_var, in_var, rows as i32, cols as i32, &ri, &ci, &vals)
+    }
+
+    /// Discard color preparation while retaining uncolored query plans and
+    /// topology. Use together with clear_factorizations for cold benchmarks.
+    pub fn clear_coloring_plans(&mut self) {
+        self.queries
+            .retain(|(_, _, coloring), _| *coloring == Coloring::None);
+    }
+
+    /// Compute a registered response/design block with optional seed coloring.
+    /// Cached color plans are rebuilt on partial or callback updates. Opaque
+    /// callbacks conservatively use dense input/output structural dependencies.
+    pub fn compute_totals_with_options(
+        &mut self,
+        rd: &str,
+        rv: &str,
+        dd: &str,
+        dv: &str,
+        options: Options,
+    ) -> Result<SolveResult, VinculumError> {
+        require(self.model.ready, "call setup before computing totals")?;
+        let response = self.model.id(rd, rv, true)?;
+        let design = self.model.id(dd, dv, false)?;
+        require(
+            self.model.responses.contains(&response) && self.model.designs.contains(&design),
+            "query variables must be registered",
+        )?;
+        self.compute_selected_options(&[response], &[design], options)
     }
 
     pub fn compute_totals(
         &mut self,
-        resp_disc: &str,
-        resp_var: &str,
-        dv_disc: &str,
-        dv_var: &str,
+        rd: &str,
+        rv: &str,
+        dd: &str,
+        dv: &str,
     ) -> Result<DenseMatrix, VinculumError> {
-        let c_rd = CString::new(resp_disc).unwrap();
-        let c_rv = CString::new(resp_var).unwrap();
-        let c_dd = CString::new(dv_disc).unwrap();
-        let c_dv = CString::new(dv_var).unwrap();
-
-        let mut rows: c_int = 0;
-        let mut cols: c_int = 0;
-
-        check(unsafe {
-            ffi::vinculum_compute_totals(
-                self.ptr,
-                c_rd.as_ptr(),
-                c_rv.as_ptr(),
-                c_dd.as_ptr(),
-                c_dv.as_ptr(),
-                std::ptr::null_mut(),
-                &mut rows,
-                &mut cols,
-            )
-        })?;
-
-        let mut data = vec![0.0f64; (rows as usize) * (cols as usize)];
-        check(unsafe {
-            ffi::vinculum_compute_totals(
-                self.ptr,
-                c_rd.as_ptr(),
-                c_rv.as_ptr(),
-                c_dd.as_ptr(),
-                c_dv.as_ptr(),
-                data.as_mut_ptr(),
-                &mut rows,
-                &mut cols,
-            )
-        })?;
-
-        Ok(DenseMatrix {
-            rows: rows as usize,
-            cols: cols as usize,
-            data,
-        })
+        self.compute_block(rd, rv, dd, dv, false)
     }
-
     pub fn compute_totals_forward(
         &mut self,
-        resp_disc: &str,
-        resp_var: &str,
-        dv_disc: &str,
-        dv_var: &str,
+        rd: &str,
+        rv: &str,
+        dd: &str,
+        dv: &str,
     ) -> Result<DenseMatrix, VinculumError> {
-        let c_rd = CString::new(resp_disc).unwrap();
-        let c_rv = CString::new(resp_var).unwrap();
-        let c_dd = CString::new(dv_disc).unwrap();
-        let c_dv = CString::new(dv_var).unwrap();
-
-        let mut rows: c_int = 0;
-        let mut cols: c_int = 0;
-
-        check(unsafe {
-            ffi::vinculum_compute_totals_forward(
-                self.ptr,
-                c_rd.as_ptr(),
-                c_rv.as_ptr(),
-                c_dd.as_ptr(),
-                c_dv.as_ptr(),
-                std::ptr::null_mut(),
-                &mut rows,
-                &mut cols,
-            )
-        })?;
-
-        let mut data = vec![0.0f64; (rows as usize) * (cols as usize)];
-        check(unsafe {
-            ffi::vinculum_compute_totals_forward(
-                self.ptr,
-                c_rd.as_ptr(),
-                c_rv.as_ptr(),
-                c_dd.as_ptr(),
-                c_dv.as_ptr(),
-                data.as_mut_ptr(),
-                &mut rows,
-                &mut cols,
-            )
-        })?;
-
-        Ok(DenseMatrix {
-            rows: rows as usize,
-            cols: cols as usize,
-            data,
-        })
+        self.compute_block(rd, rv, dd, dv, true)
     }
-}
-
-impl Drop for System {
-    fn drop(&mut self) {
-        unsafe {
-            ffi::vinculum_system_destroy(self.ptr);
+    fn compute_block(
+        &mut self,
+        rd: &str,
+        rv: &str,
+        dd: &str,
+        dv: &str,
+        forward: bool,
+    ) -> Result<DenseMatrix, VinculumError> {
+        require(self.model.ready, "call setup before computing totals")?;
+        let response = self.model.id(rd, rv, true)?;
+        let design = self.model.id(dd, dv, false)?;
+        if !self.model.designs.contains(&design)
+            || (forward && !self.model.responses.contains(&response))
+        {
+            let rows = self.model.variables[response].size;
+            let cols = self.model.variables[design].size;
+            return Ok(DenseMatrix {
+                rows,
+                cols,
+                data: vec![0.0; rows * cols],
+            });
         }
+        self.compute_selected(&[response], &[design], forward)
     }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn feedforward_scalar() {
-        let mut sys = System::new();
-        sys.add_discipline("D1", &[("x", 1)], &[("y", 1)]).unwrap();
-        sys.add_discipline("D2", &[("y", 1)], &[("f", 1)]).unwrap();
-        sys.connect("D1", "y", "D2", "y").unwrap();
-        sys.add_design_variable("D1", "x").unwrap();
-        sys.add_response("D2", "f").unwrap();
-        sys.setup().unwrap();
-
-        sys.set_partial_sparse("D1", "y", "x", 1, 1, &[0], &[0], &[3.0]).unwrap();
-        sys.set_partial_sparse("D2", "f", "y", 1, 1, &[0], &[0], &[2.0]).unwrap();
-
-        let result = sys.compute_totals("D2", "f", "D1", "x").unwrap();
-        assert_eq!(result.rows, 1);
-        assert_eq!(result.cols, 1);
-        assert!((result.data[0] - 6.0).abs() < 1e-12);
-
-        let arr = result.to_ndarray();
-        assert!((arr[[0, 0]] - 6.0).abs() < 1e-12);
+    pub fn compute_totals_for_response(
+        &mut self,
+        disc: &str,
+        var: &str,
+    ) -> Result<BTreeMap<(String, String), DenseMatrix>, VinculumError> {
+        let response = self.model.id(disc, var, true)?;
+        let designs = self.model.designs.clone();
+        let total = self.compute_selected(&[response], &designs, false)?;
+        let mut result = BTreeMap::new();
+        let mut offset = 0;
+        for id in designs {
+            let v = &self.model.variables[id];
+            let size = v.size;
+            result.insert(
+                (v.discipline.clone(), v.name.clone()),
+                DenseMatrix {
+                    rows: total.rows,
+                    cols: size,
+                    data: total.data[offset * total.rows..(offset + size) * total.rows].to_vec(),
+                },
+            );
+            offset += size;
+        }
+        Ok(result)
     }
-
-    #[test]
-    fn feedforward_vector() {
-        let mut sys = System::new();
-        sys.add_discipline("D1", &[("x", 2)], &[("y", 3)]).unwrap();
-        sys.add_discipline("D2", &[("y", 3)], &[("f", 1)]).unwrap();
-        sys.connect("D1", "y", "D2", "y").unwrap();
-        sys.add_design_variable("D1", "x").unwrap();
-        sys.add_response("D2", "f").unwrap();
-        sys.setup().unwrap();
-
-        sys.set_partial_dense("D1", "y", "x", 3, 2, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
-            .unwrap();
-        sys.set_partial_dense("D2", "f", "y", 1, 3, &[1.0, 0.5, 0.25])
-            .unwrap();
-
-        let result = sys.compute_totals("D2", "f", "D1", "x").unwrap();
-        let arr = result.to_ndarray();
-        assert!((arr[[0, 0]] - 3.75).abs() < 1e-12);
-        assert!((arr[[0, 1]] - 5.5).abs() < 1e-12);
-    }
-
-    #[test]
-    fn coupled_sellar() {
-        let mut sys = System::new();
-        sys.add_discipline("D1", &[("x", 1), ("y2", 1)], &[("y1", 1)]).unwrap();
-        sys.add_discipline("D2", &[("y1", 1)], &[("y2", 1)]).unwrap();
-        sys.add_discipline("Obj", &[("y1", 1), ("y2", 1)], &[("f", 1)]).unwrap();
-
-        sys.connect("D1", "y1", "D2", "y1").unwrap();
-        sys.connect("D2", "y2", "D1", "y2").unwrap();
-        sys.connect("D1", "y1", "Obj", "y1").unwrap();
-        sys.connect("D2", "y2", "Obj", "y2").unwrap();
-
-        sys.add_design_variable("D1", "x").unwrap();
-        sys.add_response("Obj", "f").unwrap();
-        sys.setup().unwrap();
-
-        sys.set_partial_sparse("D1", "y1", "x", 1, 1, &[0], &[0], &[1.0]).unwrap();
-        sys.set_partial_sparse("D1", "y1", "y2", 1, 1, &[0], &[0], &[0.5]).unwrap();
-        sys.set_partial_sparse("D2", "y2", "y1", 1, 1, &[0], &[0], &[0.3]).unwrap();
-        sys.set_partial_sparse("Obj", "f", "y1", 1, 1, &[0], &[0], &[1.0]).unwrap();
-        sys.set_partial_sparse("Obj", "f", "y2", 1, 1, &[0], &[0], &[1.0]).unwrap();
-
-        let result = sys.compute_totals("Obj", "f", "D1", "x").unwrap();
-        let expected = 1.3 / 0.85;
-        assert!((result.data[0] - expected).abs() < 1e-12);
+    pub fn compute_totals_for_design_var(
+        &mut self,
+        disc: &str,
+        var: &str,
+    ) -> Result<BTreeMap<(String, String), DenseMatrix>, VinculumError> {
+        let design = self.model.id(disc, var, false)?;
+        let responses = self.model.responses.clone();
+        let total = self.compute_selected(&responses, &[design], true)?;
+        let mut result = BTreeMap::new();
+        let mut offset = 0;
+        for id in responses {
+            let v = &self.model.variables[id];
+            let size = v.size;
+            let mut data = Vec::with_capacity(size * total.cols);
+            for c in 0..total.cols {
+                data.extend_from_slice(
+                    &total.data[c * total.rows + offset..c * total.rows + offset + size],
+                );
+            }
+            result.insert(
+                (v.discipline.clone(), v.name.clone()),
+                DenseMatrix {
+                    rows: size,
+                    cols: total.cols,
+                    data,
+                },
+            );
+            offset += size;
+        }
+        Ok(result)
     }
 
-    #[test]
-    fn forward_mode() {
-        let mut sys = System::new();
-        sys.add_discipline("D1", &[("x", 1)], &[("y", 1)]).unwrap();
-        sys.add_discipline("D2", &[("y", 1)], &[("f", 1)]).unwrap();
-        sys.connect("D1", "y", "D2", "y").unwrap();
-        sys.add_design_variable("D1", "x").unwrap();
-        sys.add_response("D2", "f").unwrap();
-        sys.setup().unwrap();
+    fn compute_selected(
+        &mut self,
+        responses: &[usize],
+        designs: &[usize],
+        forward: bool,
+    ) -> Result<DenseMatrix, VinculumError> {
+        self.compute_selected_options(
+            responses,
+            designs,
+            Options {
+                direction: if forward {
+                    Direction::Forward
+                } else {
+                    Direction::Reverse
+                },
+                coloring: Coloring::None,
+            },
+        )
+        .map(|result| result.totals)
+    }
 
-        sys.set_partial_sparse("D1", "y", "x", 1, 1, &[0], &[0], &[3.0]).unwrap();
-        sys.set_partial_sparse("D2", "f", "y", 1, 1, &[0], &[0], &[2.0]).unwrap();
-
-        let result = sys.compute_totals_forward("D2", "f", "D1", "x").unwrap();
-        assert!((result.data[0] - 6.0).abs() < 1e-12);
+    fn compute_selected_options(
+        &mut self,
+        responses: &[usize],
+        designs: &[usize],
+        options: Options,
+    ) -> Result<SolveResult, VinculumError> {
+        require(self.model.ready, "call setup before computing totals")?;
+        let model = &self.model;
+        let graph = self.graph.as_ref().unwrap();
+        let selection = if responses.len() == 1 && designs.len() == 1 {
+            QueryKey::Block(responses[0], designs[0])
+        } else if responses.len() == 1 {
+            QueryKey::AllDesigns(responses[0])
+        } else {
+            QueryKey::AllResponses(designs[0])
+        };
+        let key = (selection, options.direction, options.coloring);
+        if options.coloring != Coloring::None
+            && self
+                .queries
+                .get(&key)
+                .is_some_and(|q| q.revision != model.revision)
+        {
+            self.queries.remove(&key);
+        }
+        let mut coloring_preparations = 0;
+        if let std::collections::hash_map::Entry::Vacant(entry) = self.queries.entry(key) {
+            let (r, d, nf, nx) = model.selection(responses, designs)?;
+            let pattern = (options.coloring == Coloring::Greedy).then(|| {
+                let mut opaque: Vec<_> = self
+                    .forward_callbacks
+                    .keys()
+                    .chain(self.reverse_callbacks.keys())
+                    .copied()
+                    .collect();
+                opaque.sort_unstable();
+                opaque.dedup();
+                model_pattern(model, responses, &r, &d, nf, nx, &opaque)
+            });
+            coloring_preparations = usize::from(pattern.is_some());
+            let seeds = SeedPlan::new(pattern.as_deref(), nf, nx, options.direction);
+            entry.insert(Query {
+                relevant: graph.relevant(model, responses, designs),
+                responses: r,
+                designs: d,
+                nf,
+                nx,
+                revision: model.revision,
+                pattern,
+                seeds,
+            });
+        }
+        let query = &self.queries[&key];
+        let forward = query.seeds.direction == Direction::Forward;
+        let width = query.seeds.groups.len();
+        let factorizations_before = self.factorization_count;
+        let mut linear_solve_calls = 0;
+        for (g, scratch) in self.scratch.iter_mut().enumerate() {
+            if query.relevant[g] {
+                scratch.resize_with(graph.groups[g].size, width, |_, _| 0.0);
+                scratch.fill(0.0);
+            }
+        }
+        let mut compressed = vec![0.0; width * if forward { query.nf } else { query.nx }];
+        if !forward {
+            for &id in responses {
+                let g = graph.component[model.variables[id].owner];
+                if !query.relevant[g] {
+                    continue;
+                }
+                for k in 0..model.variables[id].size {
+                    self.scratch[g][(
+                        graph.local_offset[id] + k,
+                        query.seeds.colors[query.responses[id] + k],
+                    )] = 1.0;
+                }
+            }
+        }
+        for step in 0..graph.groups.len() {
+            let g = if forward {
+                step
+            } else {
+                graph.groups.len() - 1 - step
+            };
+            if !query.relevant[g] {
+                continue;
+            }
+            let group = &graph.groups[g];
+            let revision = group
+                .discs
+                .iter()
+                .map(|&d| model.discipline_revision[d])
+                .max()
+                .unwrap_or(0);
+            if group.coupled
+                && self.factors[g]
+                    .as_ref()
+                    .is_none_or(|(cached_revision, _)| *cached_revision != revision)
+            {
+                let mut entries: Vec<_> = (0..group.size).map(|i| (i, i, 1.0)).collect();
+                for &disc in &group.discs {
+                    for p in &model.partials[disc] {
+                        if let Some(source) = model.source[p.input] {
+                            if graph.component[model.variables[source].owner] == g {
+                                for &(r, c, v) in &p.entries {
+                                    entries.push((
+                                        graph.local_offset[p.output] + r,
+                                        graph.local_offset[source] + c,
+                                        -v,
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+                let sparse = group.size > 32 && entries.len() * 5 < group.size * group.size;
+                let matrix = Matrix::sparse(group.size, group.size, entries)?;
+                self.factors[g] = Some((revision, Factorization::new(&matrix, sparse)?));
+                self.factorization_count += 1;
+            }
+            let callbacks = if forward {
+                &self.forward_callbacks
+            } else {
+                &self.reverse_callbacks
+            };
+            let callback = (!group.coupled)
+                .then(|| callbacks.get(&group.discs[0]))
+                .flatten();
+            if let Some(callback) = callback {
+                let disc = &model.disciplines[group.discs[0]];
+                for k in 0..width {
+                    let mut seed = Vec::new();
+                    let vars = if forward { &disc.inputs } else { &disc.outputs };
+                    for &id in vars {
+                        for i in 0..model.variables[id].size {
+                            let value = if forward {
+                                if let Some(source) = model.source[id] {
+                                    let sg = graph.component[model.variables[source].owner];
+                                    if query.relevant[sg] {
+                                        self.scratch[sg][(graph.local_offset[source] + i, k)]
+                                    } else {
+                                        0.0
+                                    }
+                                } else {
+                                    f64::from(
+                                        query.designs[id] != usize::MAX
+                                            && query.seeds.colors[query.designs[id] + i] == k,
+                                    )
+                                }
+                            } else {
+                                self.scratch[g][(graph.local_offset[id] + i, k)]
+                            };
+                            seed.push(value);
+                        }
+                    }
+                    let product = callback(&seed);
+                    let targets = if forward { &disc.outputs } else { &disc.inputs };
+                    require(
+                        product.len()
+                            == targets
+                                .iter()
+                                .map(|&id| model.variables[id].size)
+                                .sum::<usize>()
+                            && product.iter().all(|v| v.is_finite()),
+                        "invalid solver callback output",
+                    )?;
+                    let mut offset = 0;
+                    for &id in targets {
+                        for i in 0..model.variables[id].size {
+                            let value = product[offset + i];
+                            if forward {
+                                self.scratch[g][(graph.local_offset[id] + i, k)] = value;
+                            } else if let Some(source) = model.source[id] {
+                                let sg = graph.component[model.variables[source].owner];
+                                if query.relevant[sg] {
+                                    self.scratch[sg][(graph.local_offset[source] + i, k)] += value;
+                                }
+                            } else if query.designs[id] != usize::MAX {
+                                compressed[(query.designs[id] + i) * width + k] += value;
+                            }
+                        }
+                        offset += model.variables[id].size;
+                    }
+                }
+                continue;
+            }
+            if !forward && group.coupled {
+                linear_solve_calls += 1;
+                self.factors[g]
+                    .as_ref()
+                    .unwrap()
+                    .1
+                    .solve_in_place(true, self.scratch[g].as_mut());
+            }
+            for &disc in &group.discs {
+                for p in &model.partials[disc] {
+                    let source = model.source[p.input];
+                    let sg = source.map(|id| graph.component[model.variables[id].owner]);
+                    if sg == Some(g) {
+                        continue;
+                    }
+                    for &(r, c, v) in &p.entries {
+                        let row = graph.local_offset[p.output] + r;
+                        for k in 0..width {
+                            if forward {
+                                let tangent = if let Some(source) = source {
+                                    let sg = sg.unwrap();
+                                    if query.relevant[sg] {
+                                        self.scratch[sg][(graph.local_offset[source] + c, k)]
+                                    } else {
+                                        0.0
+                                    }
+                                } else {
+                                    f64::from(
+                                        query.designs[p.input] != usize::MAX
+                                            && query.seeds.colors[query.designs[p.input] + c] == k,
+                                    )
+                                };
+                                self.scratch[g][(row, k)] += v * tangent;
+                            } else {
+                                let value = v * self.scratch[g][(row, k)];
+                                if let Some(source) = source {
+                                    let sg = sg.unwrap();
+                                    if query.relevant[sg] {
+                                        self.scratch[sg][(graph.local_offset[source] + c, k)] +=
+                                            value;
+                                    }
+                                } else if query.designs[p.input] != usize::MAX {
+                                    compressed[(query.designs[p.input] + c) * width + k] += value;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if forward && group.coupled {
+                linear_solve_calls += 1;
+                self.factors[g]
+                    .as_ref()
+                    .unwrap()
+                    .1
+                    .solve_in_place(false, self.scratch[g].as_mut());
+            }
+            require(
+                (0..width).all(|c| (0..group.size).all(|r| self.scratch[g][(r, c)].is_finite())),
+                "nonfinite derivative solve",
+            )?;
+        }
+        if forward {
+            for &id in responses {
+                let g = graph.component[model.variables[id].owner];
+                if !query.relevant[g] {
+                    continue;
+                }
+                for c in 0..width {
+                    for r in 0..model.variables[id].size {
+                        compressed[c * query.nf + query.responses[id] + r] =
+                            self.scratch[g][(graph.local_offset[id] + r, c)];
+                    }
+                }
+            }
+        }
+        let totals = if let Some(pattern) = &query.pattern {
+            let mut totals = vec![0.0; query.nf * query.nx];
+            for (color, group) in query.seeds.groups.iter().enumerate() {
+                for &seed in group {
+                    if forward {
+                        for r in 0..query.nf {
+                            if pattern[r][seed] {
+                                totals[seed * query.nf + r] = compressed[color * query.nf + r];
+                            }
+                        }
+                    } else {
+                        for c in 0..query.nx {
+                            if pattern[seed][c] {
+                                totals[c * query.nf + seed] = compressed[c * width + color];
+                            }
+                        }
+                    }
+                }
+            }
+            totals
+        } else {
+            compressed
+        };
+        require(
+            totals.iter().all(|v| v.is_finite()),
+            "nonfinite total derivatives",
+        )?;
+        Ok(SolveResult {
+            totals: DenseMatrix {
+                rows: query.nf,
+                cols: query.nx,
+                data: totals,
+            },
+            stats: Stats {
+                direction: query.seeds.direction,
+                seed_count: width,
+                linear_solve_calls,
+                factorizations: self.factorization_count - factorizations_before,
+                coloring_preparations,
+            },
+        })
     }
 }

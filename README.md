@@ -65,6 +65,54 @@ are zero. Matrices returned by the graph API are column-major, with
 `to_ndarray()` for an owned ndarray copy. Both solvers expect partial derivatives at
 an already converged operating point; neither evaluates the nonlinear model.
 
+## Implicit residual derivatives
+
+Register native residual equations with `add_implicit_discipline`, then provide
+`set_residual_partial_dense` or `set_residual_partial_sparse` blocks. The residual
+name identifies an output equation; the differentiation variable can be an input
+or an unknown output of that discipline. Dense input blocks are row-major, just
+like `set_partial_dense`. Missing blocks are zero, including output derivatives:
+implicit equations have no automatic identity term.
+
+The graph solver assembles each relevant coupled residual system and solves it
+in forward or adjoint mode. An acyclic implicit discipline also requires a residual
+solve. Explicit disciplines retain their usual output/input partials and contribute
+`R = y - F(inputs)` equations. No per-discipline inverse is required inside a coupled
+group; only the assembled system must be nonsingular.
+
+Coloring remains correct for arbitrary residual row order. The graph solver
+currently uses a conservative dense total-derivative pattern for models containing
+implicit disciplines, so coloring does not compress their seeds. The UDE infers
+conservative matrix connectivity when residual rows lack nonzero diagonal entries.
+
+For example, the first component below has a zero local output Jacobian, but the
+coupled equations `z - x = 0` and `y - 2z = 0` give `dy/dx = 2`:
+
+```rust
+use vinculum::System;
+
+let mut sys = System::new();
+sys.add_implicit_discipline("a", &[("x", 1), ("z", 1)], &[("y", 1)])?;
+sys.add_implicit_discipline("b", &[("y", 1)], &[("z", 1)])?;
+sys.connect("a", "y", "b", "y")?;
+sys.connect("b", "z", "a", "z")?;
+sys.add_design_variable("a", "x")?;
+sys.add_response("a", "y")?;
+sys.setup()?;
+sys.set_residual_partial_dense("a", "y", "x", 1, 1, &[-1.0])?;
+sys.set_residual_partial_dense("a", "y", "z", 1, 1, &[1.0])?;
+sys.set_residual_partial_dense("b", "z", "y", 1, 1, &[1.0])?;
+sys.set_residual_partial_dense("b", "z", "z", 1, 1, &[-2.0])?;
+let totals = sys.compute_totals("a", "y", "a", "x")?;
+assert!((totals.data[0] - 2.0).abs() < 1e-12);
+# Ok::<(), vinculum::VinculumError>(())
+```
+
+Implicit input and output names must be distinct so residual derivative endpoints
+are unambiguous. The UDE model adapter accepts the same registrations and assembles
+the full residual system. Its direct `Linearization` API remains available for
+general `A = R_y`, `B = -R_x`, `C = f_y`, and `D = f_x` matrices.
+
 ## Benchmarks
 
 Both methods use identical model data and the same Rust factorization kernels.

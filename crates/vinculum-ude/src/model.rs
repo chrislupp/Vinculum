@@ -2,7 +2,8 @@ use crate::{Error, Linearization, Matrix, Options, SolveResult};
 pub use vinculum_core::Variable;
 use vinculum_core::{require, Model};
 
-/// Builds a full global residual u-F. Assembly is sparse and uses indexed
+/// Builds mixed native residual equations and explicit output-minus-compute
+/// equations. Assembly is sparse and uses indexed
 /// state offsets shared with the graph solver, without SCC decomposition.
 #[derive(Debug, Clone, Default)]
 pub struct System {
@@ -19,6 +20,44 @@ impl System {
         outputs: &[(&str, i32)],
     ) -> Result<(), Error> {
         self.model.add_discipline(name, inputs, outputs)
+    }
+    /// Register native implicit residual equations R(inputs, outputs)=0.
+    pub fn add_implicit_discipline(
+        &mut self,
+        name: &str,
+        inputs: &[(&str, i32)],
+        outputs: &[(&str, i32)],
+    ) -> Result<(), Error> {
+        self.model.add_implicit_discipline(name, inputs, outputs)
+    }
+    /// Register a dense residual derivative with respect to an input or output.
+    pub fn set_residual_partial_dense(
+        &mut self,
+        d: &str,
+        o: &str,
+        wrt: &str,
+        rows: usize,
+        cols: usize,
+        data: &[f64],
+    ) -> Result<(), Error> {
+        self.model
+            .set_residual_partial_dense(d, o, wrt, rows, cols, data)
+    }
+    /// Register sparse residual derivative triplets (duplicates are summed).
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_residual_partial_sparse(
+        &mut self,
+        d: &str,
+        o: &str,
+        wrt: &str,
+        rows: i32,
+        cols: i32,
+        ri: &[i32],
+        ci: &[i32],
+        data: &[f64],
+    ) -> Result<(), Error> {
+        self.model
+            .set_residual_partial_sparse(d, o, wrt, rows, cols, ri, ci, data)
     }
     pub fn connect(&mut self, sd: &str, sv: &str, td: &str, tv: &str) -> Result<(), Error> {
         self.model.connect(sd, sv, td, tv)
@@ -106,24 +145,36 @@ impl System {
         let mut a = Vec::with_capacity(n + capacity);
         let mut b = Vec::new();
         let mut c = Vec::with_capacity(nf);
-        for i in 0..n {
-            a.push((i, i, 1.0));
+        for disc in &model.disciplines {
+            if !disc.implicit {
+                for &output in &disc.outputs {
+                    for i in 0..model.variables[output].size {
+                        let row = model.variables[output].state_offset.unwrap() + i;
+                        a.push((row, row, 1.0));
+                    }
+                }
+            }
         }
         for p in model.partials.iter().flatten() {
             let row_offset = model.variables[p.output].state_offset.unwrap();
-            if let Some(source) = model.source[p.input] {
+            let sign = if model.disciplines[model.variables[p.output].owner].implicit {
+                -1.0
+            } else {
+                1.0
+            };
+            if let Some(source) = model.state_source(p.input) {
                 let col_offset = model.variables[source].state_offset.unwrap();
                 a.extend(
                     p.entries
                         .iter()
-                        .map(|&(r, c, v)| (row_offset + r, col_offset + c, -v)),
+                        .map(|&(r, c, v)| (row_offset + r, col_offset + c, -sign * v)),
                 );
             } else if design_offsets[p.input] != usize::MAX {
                 let offset = design_offsets[p.input];
                 b.extend(
                     p.entries
                         .iter()
-                        .map(|&(r, c, v)| (row_offset + r, offset + c, v)),
+                        .map(|&(r, c, v)| (row_offset + r, offset + c, sign * v)),
                 );
             }
         }

@@ -98,6 +98,44 @@ impl System {
     ) -> Result<(), VinculumError> {
         self.model.add_discipline(name, inputs, outputs)
     }
+    /// Register native implicit residual equations R(inputs, outputs)=0.
+    pub fn add_implicit_discipline(
+        &mut self,
+        name: &str,
+        inputs: &[(&str, i32)],
+        outputs: &[(&str, i32)],
+    ) -> Result<(), VinculumError> {
+        self.model.add_implicit_discipline(name, inputs, outputs)
+    }
+    /// Register a dense residual derivative with respect to an input or output.
+    pub fn set_residual_partial_dense(
+        &mut self,
+        d: &str,
+        o: &str,
+        wrt: &str,
+        rows: usize,
+        cols: usize,
+        data: &[f64],
+    ) -> Result<(), VinculumError> {
+        self.model
+            .set_residual_partial_dense(d, o, wrt, rows, cols, data)
+    }
+    /// Register sparse residual derivative triplets (duplicates are summed).
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_residual_partial_sparse(
+        &mut self,
+        d: &str,
+        o: &str,
+        wrt: &str,
+        rows: i32,
+        cols: i32,
+        ri: &[i32],
+        ci: &[i32],
+        data: &[f64],
+    ) -> Result<(), VinculumError> {
+        self.model
+            .set_residual_partial_sparse(d, o, wrt, rows, cols, ri, ci, data)
+    }
     pub fn connect(&mut self, sd: &str, sv: &str, td: &str, tv: &str) -> Result<(), VinculumError> {
         self.model.connect(sd, sv, td, tv)
     }
@@ -432,16 +470,30 @@ impl System {
                     .as_ref()
                     .is_none_or(|(cached_revision, _)| *cached_revision != revision)
             {
-                let mut entries: Vec<_> = (0..group.size).map(|i| (i, i, 1.0)).collect();
+                let mut entries = Vec::new();
+                for &disc in &group.discs {
+                    if !model.disciplines[disc].implicit {
+                        for &output in &model.disciplines[disc].outputs {
+                            for i in 0..model.variables[output].size {
+                                let row = graph.local_offset[output] + i;
+                                entries.push((row, row, 1.0));
+                            }
+                        }
+                    }
+                }
                 for &disc in &group.discs {
                     for p in &model.partials[disc] {
-                        if let Some(source) = model.source[p.input] {
+                        if let Some(source) = model.state_source(p.input) {
                             if graph.component[model.variables[source].owner] == g {
                                 for &(r, c, v) in &p.entries {
                                     entries.push((
                                         graph.local_offset[p.output] + r,
                                         graph.local_offset[source] + c,
-                                        -v,
+                                        if model.disciplines[disc].implicit {
+                                            v
+                                        } else {
+                                            -v
+                                        },
                                     ));
                                 }
                             }
@@ -529,12 +581,17 @@ impl System {
             }
             for &disc in &group.discs {
                 for p in &model.partials[disc] {
-                    let source = model.source[p.input];
+                    let source = model.state_source(p.input);
                     let sg = source.map(|id| graph.component[model.variables[id].owner]);
                     if sg == Some(g) {
                         continue;
                     }
-                    for &(r, c, v) in &p.entries {
+                    for &(r, c, derivative) in &p.entries {
+                        let v = if model.disciplines[disc].implicit {
+                            -derivative
+                        } else {
+                            derivative
+                        };
                         let row = graph.local_offset[p.output] + r;
                         for k in 0..width {
                             if forward {

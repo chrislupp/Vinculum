@@ -51,3 +51,6 @@ Configuration.cmake
 target/
 Cargo.lock
 !/Cargo.lock
+
+# Papercut source-code review PDF
+/pa_output/

@@ -21,7 +21,7 @@ fn comparison(c: &mut Criterion) {
             let linearization = fixture.linearization();
             let expected = linearization.solve(Options::default()).unwrap().totals;
             #[cfg(feature = "graph-comparison")]
-            let mut fixture = fixture;
+            let fixture = fixture;
             #[cfg(feature = "graph-comparison")]
             {
                 let graph_result = fixture.graph_totals(Direction::Reverse);
@@ -49,8 +49,9 @@ fn comparison(c: &mut Criterion) {
                     let options = vinculum::Options {
                         direction,
                         coloring,
+                        ..Default::default()
                     };
-                    let query = |fixture: &mut Fixture| {
+                    let query = |fixture: &Fixture| {
                         fixture
                             .graph
                             .compute_totals_with_options(
@@ -62,20 +63,28 @@ fn comparison(c: &mut Criterion) {
                             )
                             .unwrap()
                     };
-                    let check = query(&mut fixture);
+                    let check = query(&fixture);
                     for (a, e) in check.totals.data.iter().zip(expected.iter()) {
                         assert!((a - e).abs() < 1e-10);
                     }
+                    // Cold: structural analysis, coloring, and numeric LU.
                     group.bench_function(format!("{prefix}/{direction:?}/cold"), |b| {
                         b.iter(|| {
-                            fixture.graph.clear_factorizations();
+                            fixture.graph.clear_symbolic_analyses();
                             fixture.graph.clear_coloring_plans();
-                            black_box(query(&mut fixture))
+                            black_box(query(&fixture))
                         })
                     });
-                    query(&mut fixture);
+                    // Refactor: numeric LU only, structure reused.
+                    group.bench_function(format!("{prefix}/{direction:?}/refactor"), |b| {
+                        b.iter(|| {
+                            fixture.graph.clear_factorizations();
+                            black_box(query(&fixture))
+                        })
+                    });
+                    query(&fixture);
                     group.bench_function(format!("{prefix}/{direction:?}/query"), |b| {
-                        b.iter(|| black_box(query(&mut fixture)))
+                        b.iter(|| black_box(query(&fixture)))
                     });
                 }
             }
@@ -90,6 +99,7 @@ fn comparison(c: &mut Criterion) {
                                     coloring,
                                     reuse_factorization,
                                     batch_rhs,
+                                    ..Default::default()
                                 };
                                 let name = format!("{backend:?}/{direction:?}/{coloring:?}/reuse={reuse_factorization}/batch={batch_rhs}");
                                 // Validate every timed configuration before timing.

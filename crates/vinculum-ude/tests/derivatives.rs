@@ -27,6 +27,7 @@ fn options() -> Vec<Options> {
                             coloring,
                             reuse_factorization,
                             batch_rhs,
+                            ..Default::default()
                         });
                     }
                 }
@@ -50,7 +51,7 @@ fn compare_fixture(fixture: Fixture) {
         .unwrap()
         .totals;
     #[cfg(feature = "graph-comparison")]
-    let mut fixture = fixture;
+    let fixture = fixture;
     #[cfg(feature = "graph-comparison")]
     {
         let forward = fixture.graph_totals(Direction::Forward);
@@ -363,13 +364,13 @@ fn invalid_models_dimensions_values_and_singular_systems_fail() {
         .set_partial_sparse("D", "y", "x", 1, 1, &[0], &[], &[1.])
         .is_err());
     assert!(sys
-        .set_partial_sparse("D", "y", "x", 1, 1, &[-1], &[0], &[1.])
+        .set_partial_sparse("D", "y", "x", 1, 1, &[1], &[0], &[1.])
         .is_err());
     assert!(sys
-        .set_partial_dense("D", "y", "x", 1, 1, &[f64::INFINITY])
+        .set_partial_row_major("D", "y", "x", 1, 1, &[f64::INFINITY])
         .is_err());
     assert!(sys
-        .set_partial_dense("D", "y", "x", 1, 2, &[1., 2.])
+        .set_partial_row_major("D", "y", "x", 1, 2, &[1., 2.])
         .is_err());
     sys.connect("D", "y", "D", "x").unwrap();
     sys.add_design_variable("D", "x").unwrap();

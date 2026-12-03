@@ -1,5 +1,7 @@
+//! Discipline-level strongly connected components and relevance.
 use vinculum_core::Model;
 
+/// One condensed node: a coupled SCC or a single acyclic discipline.
 pub(crate) struct Group {
     pub discs: Vec<usize>,
     pub size: usize,
@@ -18,13 +20,14 @@ impl Graph {
     /// Iterative Kosaraju decomposition: no recursion depth limit. Component
     /// discovery order is already topological; no separate sorting pass.
     pub fn new(model: &Model) -> Self {
-        let n = model.disciplines.len();
+        let n = model.disciplines().len();
+        let variables = model.variables();
         let mut adjacency = vec![Vec::new(); n];
         let mut reverse = vec![Vec::new(); n];
-        for (target, source) in model.source.iter().enumerate() {
-            if let Some(source) = source {
-                let sd = model.variables[*source].owner;
-                let td = model.variables[target].owner;
+        for target in 0..variables.len() {
+            if let Some(source) = model.source(target) {
+                let sd = variables[source].owner;
+                let td = variables[target].owner;
                 adjacency[sd].push(td);
                 reverse[td].push(sd);
             }
@@ -57,7 +60,7 @@ impl Graph {
         }
         let mut component = vec![usize::MAX; n];
         let mut groups = Vec::new();
-        let mut local_offset = vec![usize::MAX; model.variables.len()];
+        let mut local_offset = vec![usize::MAX; variables.len()];
         for &root in finish.iter().rev() {
             if component[root] != usize::MAX {
                 continue;
@@ -78,9 +81,9 @@ impl Graph {
             discs.sort_unstable();
             let mut size = 0;
             for &disc in &discs {
-                for &ov in &model.disciplines[disc].outputs {
+                for &ov in model.disciplines()[disc].outputs() {
                     local_offset[ov] = size;
-                    size += model.variables[ov].size;
+                    size += variables[ov].size;
                 }
             }
             let coupled = discs.len() > 1 || adjacency[discs[0]].contains(&discs[0]);
@@ -129,11 +132,11 @@ impl Graph {
         };
         let sources: Vec<_> = designs
             .iter()
-            .map(|&v| self.component[model.variables[v].owner])
+            .map(|&v| self.component[model.variables()[v].owner])
             .collect();
         let sinks: Vec<_> = responses
             .iter()
-            .map(|&v| self.component[model.variables[v].owner])
+            .map(|&v| self.component[model.variables()[v].owner])
             .collect();
         let a = walk(&self.forward, &sources);
         let b = walk(&self.reverse, &sinks);

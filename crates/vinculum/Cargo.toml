@@ -2,9 +2,12 @@
 name = "vinculum"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 description = "Rust graph-enhanced forward and adjoint derivative solver"
 license.workspace = true
 
 [dependencies]
+faer.workspace = true
 ndarray = "0.16"
+rayon.workspace = true
 vinculum-core = { path = "../vinculum-core" }

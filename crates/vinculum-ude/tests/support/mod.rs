@@ -27,7 +27,7 @@ impl Fixture {
         }
     }
 
-    pub fn add(&mut self, name: &str, inputs: &[(&str, i32)], outputs: &[(&str, i32)]) {
+    pub fn add(&mut self, name: &str, inputs: &[(&str, usize)], outputs: &[(&str, usize)]) {
         self.ude.add_discipline(name, inputs, outputs).unwrap();
         #[cfg(feature = "graph-comparison")]
         self.graph.add_discipline(name, inputs, outputs).unwrap();
@@ -62,26 +62,22 @@ impl Fixture {
         data: &[f64],
     ) {
         self.ude
-            .set_partial_dense(disc, out, input, rows, cols, data)
+            .set_partial_row_major(disc, out, input, rows, cols, data)
             .unwrap();
         #[cfg(feature = "graph-comparison")]
         self.graph
-            .set_partial_dense(disc, out, input, rows, cols, data)
+            .set_partial_row_major(disc, out, input, rows, cols, data)
             .unwrap();
     }
     pub fn diag(&mut self, disc: &str, out: &str, input: &str, n: usize, value: f64) {
-        let indices: Vec<i32> = (0..n as i32).collect();
+        let indices: Vec<usize> = (0..n).collect();
         let values = vec![value; n];
         self.ude
-            .set_partial_sparse(
-                disc, out, input, n as i32, n as i32, &indices, &indices, &values,
-            )
+            .set_partial_sparse(disc, out, input, n, n, &indices, &indices, &values)
             .unwrap();
         #[cfg(feature = "graph-comparison")]
         self.graph
-            .set_partial_sparse(
-                disc, out, input, n as i32, n as i32, &indices, &indices, &values,
-            )
+            .set_partial_sparse(disc, out, input, n, n, &indices, &indices, &values)
             .unwrap();
     }
     #[allow(clippy::too_many_arguments)]
@@ -92,16 +88,16 @@ impl Fixture {
         input: &str,
         rows: usize,
         cols: usize,
-        ri: &[i32],
-        ci: &[i32],
+        ri: &[usize],
+        ci: &[usize],
         values: &[f64],
     ) {
         self.ude
-            .set_partial_sparse(disc, out, input, rows as i32, cols as i32, ri, ci, values)
+            .set_partial_sparse(disc, out, input, rows, cols, ri, ci, values)
             .unwrap();
         #[cfg(feature = "graph-comparison")]
         self.graph
-            .set_partial_sparse(disc, out, input, rows as i32, cols as i32, ri, ci, values)
+            .set_partial_sparse(disc, out, input, rows, cols, ri, ci, values)
             .unwrap();
     }
     pub fn linearization(&self) -> vinculum_ude::Linearization {
@@ -115,7 +111,7 @@ impl Fixture {
             .unwrap()
     }
     #[cfg(feature = "graph-comparison")]
-    pub fn graph_totals(&mut self, direction: Direction) -> vinculum::DenseMatrix {
+    pub fn graph_totals(&self, direction: Direction) -> vinculum::DenseMatrix {
         if direction == Direction::Forward {
             #[cfg(feature = "graph-comparison")]
             self.graph
@@ -155,7 +151,7 @@ impl Fixture {
         let mut fixture = Self::new((&end, "y"), ("D0", "x"));
         for level in 0..depth {
             let name = format!("D{level}");
-            fixture.add(&name, &[("x", n as i32)], &[("y", n as i32)]);
+            fixture.add(&name, &[("x", n)], &[("y", n)]);
             if level > 0 {
                 fixture.connect(&format!("D{}", level - 1), "y", &name, "x");
             }
@@ -171,17 +167,9 @@ impl Fixture {
 
     pub fn coupled(n: usize, dense: bool) -> Self {
         let mut fixture = Self::new(("Obj", "f"), ("D1", "x"));
-        fixture.add(
-            "D1",
-            &[("x", n as i32), ("y2", n as i32)],
-            &[("y1", n as i32)],
-        );
-        fixture.add("D2", &[("y1", n as i32)], &[("y2", n as i32)]);
-        fixture.add(
-            "Obj",
-            &[("y1", n as i32), ("y2", n as i32)],
-            &[("f", n as i32)],
-        );
+        fixture.add("D1", &[("x", n), ("y2", n)], &[("y1", n)]);
+        fixture.add("D2", &[("y1", n)], &[("y2", n)]);
+        fixture.add("Obj", &[("y1", n), ("y2", n)], &[("f", n)]);
         fixture.connect("D1", "y1", "D2", "y1");
         fixture.connect("D2", "y2", "D1", "y2");
         fixture.connect("D1", "y1", "Obj", "y1");
@@ -213,13 +201,9 @@ impl Fixture {
 
     pub fn irrelevant(n: usize, depth: usize) -> Self {
         let mut fixture = Self::new(("Main", "f"), ("Main", "x"));
-        fixture.add("Main", &[("x", n as i32)], &[("f", n as i32)]);
+        fixture.add("Main", &[("x", n)], &[("f", n)]);
         for level in 0..depth {
-            fixture.add(
-                &format!("Side{level}"),
-                &[("x", n as i32)],
-                &[("y", n as i32)],
-            );
+            fixture.add(&format!("Side{level}"), &[("x", n)], &[("y", n)]);
             if level > 0 {
                 fixture.connect(
                     &format!("Side{}", level - 1),

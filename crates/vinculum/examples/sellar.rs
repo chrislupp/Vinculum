@@ -18,7 +18,7 @@ fn main() -> Result<(), vinculum::VinculumError> {
         ("Obj", "f", "y1", 1.),
         ("Obj", "f", "y2", 1.),
     ] {
-        s.set_partial_dense(disc, out, input, 1, 1, &[value])?;
+        s.set_partial_row_major(disc, out, input, 1, 1, &[value])?;
     }
     println!(
         "adjoint df/dx: {:?}",

@@ -23,9 +23,6 @@ impl Coupling {
         {
             return Err("inputs and outputs must be divisible by the coupling block count and <= coupling-width".into());
         }
-        if config.disciplines > i32::MAX as usize || self.width > i32::MAX as usize {
-            return Err("coupling dimensions exceed supported i32 range".into());
-        }
         config
             .disciplines
             .checked_mul(self.width)
@@ -48,15 +45,15 @@ pub fn build(config: Config, coupling: Coupling) -> (Fixture, DMatrix<f64>) {
     let outputs_per_block = nf / blocks;
     let names: Vec<_> = (0..config.disciplines).map(|i| format!("D{i}")).collect();
     let mut fixture = Fixture::new(("Response", "f"), ("Design", "x"));
-    fixture.add("Design", &[("x", nx as i32)], &[("drive", nx as i32)]);
+    fixture.add("Design", &[("x", nx)], &[("drive", nx)]);
     for (i, name) in names.iter().enumerate() {
-        let mut inputs = vec![("prev", width as i32), ("drive", nx as i32)];
+        let mut inputs = vec![("prev", width), ("drive", nx)];
         if config.topology.has_feedback(i, config.disciplines) {
-            inputs.push(("back", width as i32));
+            inputs.push(("back", width));
         }
-        fixture.add(name, &inputs, &[("y", width as i32)]);
+        fixture.add(name, &inputs, &[("y", width)]);
     }
-    fixture.add("Response", &[("y", width as i32)], &[("f", nf as i32)]);
+    fixture.add("Response", &[("y", width)], &[("f", nf)]);
     for (i, name) in names.iter().enumerate() {
         fixture.connect("Design", "drive", name, "drive");
         if i > 0 {
@@ -95,17 +92,17 @@ pub fn build(config: Config, coupling: Coupling) -> (Fixture, DMatrix<f64>) {
                 if t == 0.0 {
                     continue;
                 }
-                ri.push((block * block_size + r) as i32);
-                ci.push((block * block_size + c) as i32);
+                ri.push(block * block_size + r);
+                ci.push(block * block_size + c);
                 forward.push(0.6 * t);
                 feedback.push(0.1 * t);
             }
         }
     }
     let drive_rows: Vec<_> = (0..nx)
-        .map(|c| (c / seeds_per_block * block_size + c % seeds_per_block) as i32)
+        .map(|c| c / seeds_per_block * block_size + c % seeds_per_block)
         .collect();
-    let drive_cols: Vec<_> = (0..nx as i32).collect();
+    let drive_cols: Vec<_> = (0..nx).collect();
     for (i, name) in names.iter().enumerate() {
         fixture.sparse(name, "y", "prev", width, width, &ri, &ci, &forward);
         let drive = vec![weight(i); nx];
@@ -123,9 +120,9 @@ pub fn build(config: Config, coupling: Coupling) -> (Fixture, DMatrix<f64>) {
             fixture.sparse(name, "y", "back", width, width, &ri, &ci, &feedback);
         }
     }
-    let response_rows: Vec<_> = (0..nf as i32).collect();
+    let response_rows: Vec<_> = (0..nf).collect();
     let response_cols: Vec<_> = (0..nf)
-        .map(|r| (r / outputs_per_block * block_size + r % outputs_per_block) as i32)
+        .map(|r| r / outputs_per_block * block_size + r % outputs_per_block)
         .collect();
     fixture.sparse(
         "Response",
@@ -183,7 +180,7 @@ fn gain(config: Config, eigenvalue: f64) -> f64 {
         }
     }
     if config.topology == Topology::Ring {
-        value /= 1.0 - h.powi(config.disciplines as i32);
+        value /= 1.0 - h.powi(i32::try_from(config.disciplines).expect("discipline count"));
     }
     value
 }

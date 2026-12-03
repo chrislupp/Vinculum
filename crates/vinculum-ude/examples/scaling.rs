@@ -14,7 +14,7 @@ use std::{
 };
 use support::large_coupling::Coupling;
 use support::scalable::{approaches, build, check, Config, Pattern, Topology};
-use vinculum_ude::{Backend, Coloring, Direction, Options, Stats};
+use vinculum_ude::{Backend, Coloring, Direction, Options};
 
 const HELP: &str = "Scalable Rust graph/UDE benchmark (release mode recommended)
 
@@ -32,7 +32,9 @@ OPTIONS (comma-separated lists produce a Cartesian product):
   --methods LIST           graph,graph-colored,dense-naive,sparse-naive,sparse-reuse,
                           sparse-batch,sparse-colored,sparse-auto,dense-batch-auto
                           [all methods]
-  --scopes LIST            cold-query,cached-query,workspace [all scopes]
+  --scopes LIST            cold-query,refactor-query,cached-query,workspace
+                          [all scopes]
+  --threads N              Threads for both methods; 0 = all cores [1]
   --graph-directions LIST  forward,reverse,auto [forward,reverse]
   --samples N              Timed sample batches per entry [15]
   --sample-ms N            Target milliseconds per sample batch [10]
@@ -45,8 +47,10 @@ Two extra disciplines unpack the design vector and pack the response vector.
 Pairs require an even discipline count; their first member has an additional
 feedback input port per forward input. Different widths use modulo channel
 routing. Every timed method is checked against independent pair elimination.
-Cold queries include numeric assembly/factorization; cached queries exclude
-preparation but allocate totals. UDE workspace excludes buffer allocation too.
+Cold queries include structural analysis (coloring, symbolic LU, assembly
+maps) and numeric assembly/factorization. Refactor queries reuse structural
+analysis and rebuild only numeric factors, as at a new operating point with
+unchanged sparsity. Cached queries exclude preparation but allocate totals. UDE workspace excludes buffer allocation too.
 Setup, partial insertion, and reference calculation are never timed.
 In coupling mode, inputs/outputs are design/response seed counts; each
 discipline has coupling-width state components. Blocks mix densely, with
@@ -69,6 +73,7 @@ struct Arguments {
     coupling_width: Vec<usize>,
     coupling_block: usize,
     graph_directions: Vec<Direction>,
+    threads: usize,
 }
 
 impl Arguments {
@@ -84,7 +89,7 @@ impl Arguments {
                 .chain(approaches().iter().map(|(name, _)| *name))
                 .map(str::to_owned)
                 .collect(),
-            scopes: ["cold-query", "cached-query", "workspace"]
+            scopes: ["cold-query", "refactor-query", "cached-query", "workspace"]
                 .map(str::to_owned)
                 .to_vec(),
             samples: 15,
@@ -94,6 +99,7 @@ impl Arguments {
             coupling_width: vec![0],
             coupling_block: 128,
             graph_directions: vec![Direction::Forward, Direction::Reverse],
+            threads: 1,
         };
         let mut args = std::env::args().skip(1);
         while let Some(flag) = args.next() {
@@ -149,6 +155,7 @@ impl Arguments {
                         &value,
                         &[
                             "cold-query".into(),
+                            "refactor-query".into(),
                             "cached-query".into(),
                             "workspace".into(),
                         ],
@@ -158,6 +165,7 @@ impl Arguments {
                 "--sample-ms" => result.sample_time = Duration::from_millis(value.parse()?),
                 "--dense-max-states" => result.dense_max_states = value.parse()?,
                 "--csv" => result.csv = Some(value.into()),
+                "--threads" => result.threads = value.parse()?,
                 _ => return Err(format!("unknown option: {flag}").into()),
             }
         }
@@ -277,6 +285,34 @@ fn measure(args: &Arguments, mut run: impl FnMut()) -> Timing {
     }
 }
 
+/// Operation counts shared by graph and UDE rows.
+struct Counts {
+    direction: Direction,
+    seed_count: usize,
+    linear_solve_calls: usize,
+    factorizations: usize,
+}
+impl From<&vinculum_ude::Stats> for Counts {
+    fn from(s: &vinculum_ude::Stats) -> Self {
+        Self {
+            direction: s.direction,
+            seed_count: s.seed_count,
+            linear_solve_calls: s.linear_solve_calls,
+            factorizations: s.factorizations,
+        }
+    }
+}
+impl From<&vinculum::Stats> for Counts {
+    fn from(s: &vinculum::Stats) -> Self {
+        Self {
+            direction: s.direction,
+            seed_count: s.seed_count,
+            linear_solve_calls: s.linear_solve_calls,
+            factorizations: s.factorizations,
+        }
+    }
+}
+
 struct Row<'a> {
     config: Config,
     states: usize,
@@ -284,7 +320,7 @@ struct Row<'a> {
     method: &'a str,
     scope: &'a str,
     options: Option<Options>,
-    stats: Stats,
+    stats: Counts,
     error: f64,
     graph_coloring: Coloring,
     coloring_preparations: usize,
@@ -318,13 +354,13 @@ fn record(
             (
                 "local-auto".into(),
                 format!("{:?}", row.graph_coloring),
-                (row.scope == "cached-query").to_string(),
+                (row.scope != "cold-query").to_string(),
                 "true".into(),
             )
         });
     writeln!(
         out,
-        "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{:?},{},{},{},{:.9e},{:.3},{:.3},{:.3},{},{},{},{},{},{},{},{},{}",
+        "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{:?},{},{},{},{:.9e},{:.3},{:.3},{:.3},{},{},{},{},{},{},{},{},{},{}",
         config.disciplines,
         config.disciplines + 2,
         config.inputs,
@@ -356,6 +392,7 @@ fn record(
         match config.topology { Topology::Chain => 0, Topology::Pairs => config.disciplines / 2, Topology::TailCycle | Topology::Ring => 1 },
         match config.topology { Topology::Chain => 0, Topology::Pairs | Topology::TailCycle => 2 * config.coupling.map_or(config.outputs, |c| c.width), Topology::Ring => config.disciplines * config.coupling.unwrap().width },
         row.coloring_preparations,
+        args.threads,
     )?;
     out.flush()
 }
@@ -372,11 +409,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         None => Box::new(io::stdout()),
     };
     let mut out = BufWriter::new(writer);
-    writeln!(out, "disciplines,total_disciplines,inputs,outputs,topology,pattern,states,state_entries,method,scope,backend,coloring,reuse_factorization,batch_rhs,direction,seeds,solve_calls,factorizations,max_abs_error,median_ns,p10_ns,p90_ns,iterations_per_sample,samples,target_sample_ms,coupling_width,coupling_block,coupling_variables,scc_count,largest_scc,coloring_preparations")?;
+    writeln!(out, "disciplines,total_disciplines,inputs,outputs,topology,pattern,states,state_entries,method,scope,backend,coloring,reuse_factorization,batch_rhs,direction,seeds,solve_calls,factorizations,max_abs_error,median_ns,p10_ns,p90_ns,iterations_per_sample,samples,target_sample_ms,coupling_width,coupling_block,coupling_variables,scc_count,largest_scc,coloring_preparations,threads")?;
     let configs = args.configs();
     for (index, config) in configs.iter().copied().enumerate() {
         eprintln!("[{}/{}] {:?}", index + 1, configs.len(), config);
-        let (mut fixture, reference) = build(config);
+        let (fixture, reference) = build(config);
         let lin = fixture.linearization();
         let states = lin.state_storage().nrows();
         let state_entries = lin.state_storage().stored_entries();
@@ -399,13 +436,15 @@ fn main() -> Result<(), Box<dyn Error>> {
                 let graph_options = vinculum::Options {
                     direction,
                     coloring,
+                    threads: args.threads,
+                    ..Default::default()
                 };
-                for scope in ["cold-query", "cached-query"] {
+                for scope in ["cold-query", "refactor-query", "cached-query"] {
                     if !args.scope(scope) {
                         continue;
                     }
                     fixture.graph.clear_factorizations();
-                    let query = |fixture: &mut support::Fixture| {
+                    let query = |fixture: &support::Fixture| {
                         fixture
                             .graph
                             .compute_totals_with_options(
@@ -417,20 +456,20 @@ fn main() -> Result<(), Box<dyn Error>> {
                             )
                             .unwrap()
                     };
-                    check(&query(&mut fixture).totals.data, &reference);
-                    if scope == "cold-query" {
-                        fixture.graph.clear_factorizations();
-                        fixture.graph.clear_coloring_plans();
-                    }
-                    let result = query(&mut fixture);
+                    check(&query(&fixture).totals.data, &reference);
+                    let reset = |fixture: &support::Fixture| match scope {
+                        "cold-query" => {
+                            fixture.graph.clear_symbolic_analyses();
+                            fixture.graph.clear_coloring_plans();
+                        }
+                        "refactor-query" => fixture.graph.clear_factorizations(),
+                        _ => {}
+                    };
+                    reset(&fixture);
+                    let result = query(&fixture);
                     let error = check(&result.totals.data, &reference);
                     let coloring_preparations = result.stats.coloring_preparations;
-                    let stats = Stats {
-                        direction: result.stats.direction,
-                        seed_count: result.stats.seed_count,
-                        linear_solve_calls: result.stats.linear_solve_calls,
-                        factorizations: result.stats.factorizations,
-                    };
+                    let stats = Counts::from(&result.stats);
                     record(
                         &mut out,
                         &args,
@@ -447,11 +486,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                             coloring_preparations,
                         },
                         || {
-                            if scope == "cold-query" {
-                                fixture.graph.clear_factorizations();
-                                fixture.graph.clear_coloring_plans();
-                            }
-                            black_box(query(&mut fixture));
+                            reset(&fixture);
+                            black_box(query(&fixture));
                         },
                     )?;
                 }
@@ -471,6 +507,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                 );
                 continue;
             }
+            let options = Options {
+                threads: args.threads,
+                ..options
+            };
             if args.scope("cold-query") {
                 let result = fixture.ude_totals(options);
                 let error = check(result.totals.as_slice(), &reference);
@@ -484,13 +524,44 @@ fn main() -> Result<(), Box<dyn Error>> {
                         method,
                         scope: "cold-query",
                         options: Some(options),
-                        stats: result.stats,
+                        stats: Counts::from(&result.stats),
                         error,
                         graph_coloring: Coloring::None,
                         coloring_preparations: usize::from(options.coloring == Coloring::Greedy),
                     },
                     || {
                         black_box(fixture.ude_totals(options));
+                    },
+                )?;
+            }
+            if args.scope("refactor-query") {
+                // Structure is analyzed once; each query reassembles values,
+                // refactors numerically, and solves.
+                let analysis = lin.analyze(options)?;
+                let refreshed = fixture.linearization();
+                let prepared = refreshed.prepare_with(&analysis)?;
+                let mut result = prepared.solve()?;
+                result.stats.factorizations += prepared.preparation_factorizations();
+                let error = check(result.totals.as_slice(), &reference);
+                let stats = Counts::from(&result.stats);
+                record(
+                    &mut out,
+                    &args,
+                    Row {
+                        config,
+                        states,
+                        state_entries,
+                        method,
+                        scope: "refactor-query",
+                        options: Some(options),
+                        stats,
+                        error,
+                        graph_coloring: Coloring::None,
+                        coloring_preparations: 0,
+                    },
+                    || {
+                        let lin = fixture.linearization();
+                        black_box(lin.prepare_with(&analysis).unwrap().solve().unwrap());
                     },
                 )?;
             }
@@ -509,7 +580,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                             method,
                             scope: "cached-query",
                             options: Some(options),
-                            stats: result.stats,
+                            stats: Counts::from(&result.stats),
                             error,
                             graph_coloring: Coloring::None,
                             coloring_preparations: 0,
@@ -533,7 +604,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                             method,
                             scope: "workspace",
                             options: Some(options),
-                            stats,
+                            stats: Counts::from(&stats),
                             error,
                             graph_coloring: Coloring::None,
                             coloring_preparations: 0,

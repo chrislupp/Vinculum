@@ -5,10 +5,12 @@ resolver = "2"
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.87"
 license = "Apache-2.0"
 
 [workspace.dependencies]
-faer = { version = "0.24", default-features = false, features = ["std", "sparse-linalg"] }
+faer = { version = "0.24", default-features = false, features = ["std", "sparse-linalg", "rayon"] }
+rayon = "1.10"
 nalgebra = "0.34"
 
 [profile.release]

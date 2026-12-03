@@ -10,12 +10,13 @@ fn color_plans_invalidate_when_partial_structure_changes() {
     system.add_response("D", "y").unwrap();
     system.setup().unwrap();
     system
-        .set_partial_dense("D", "y", "x", 2, 2, &[2.0, 0.0, 0.0, 3.0])
+        .set_partial_row_major("D", "y", "x", 2, 2, &[2.0, 0.0, 0.0, 3.0])
         .unwrap();
     for direction in [Direction::Forward, Direction::Reverse] {
         let options = Options {
             direction,
             coloring: Coloring::Greedy,
+            ..Default::default()
         };
         let result = system
             .compute_totals_with_options("D", "y", "D", "x", options)
@@ -25,7 +26,7 @@ fn color_plans_invalidate_when_partial_structure_changes() {
         assert_eq!(result.totals.data, [2.0, 0.0, 0.0, 3.0]);
     }
     system
-        .set_partial_dense("D", "y", "x", 2, 2, &[2.0, 4.0, 5.0, 3.0])
+        .set_partial_row_major("D", "y", "x", 2, 2, &[2.0, 4.0, 5.0, 3.0])
         .unwrap();
     for direction in [Direction::Forward, Direction::Reverse] {
         let result = system
@@ -37,6 +38,7 @@ fn color_plans_invalidate_when_partial_structure_changes() {
                 Options {
                     direction,
                     coloring: Coloring::Greedy,
+                    ..Default::default()
                 },
             )
             .unwrap();
@@ -66,6 +68,7 @@ fn color_plans_invalidate_when_partial_structure_changes() {
             Options {
                 direction: Direction::Forward,
                 coloring: Coloring::Greedy,
+                ..Default::default()
             },
         )
         .unwrap();
@@ -83,11 +86,12 @@ fn opaque_callbacks_conservatively_disable_incompatible_colors() {
     system.add_response("D", "y").unwrap();
     system.setup().unwrap();
     system
-        .set_partial_dense("D", "y", "x", 2, 2, &[1.0, 0.0, 0.0, 1.0])
+        .set_partial_row_major("D", "y", "x", 2, 2, &[1.0, 0.0, 0.0, 1.0])
         .unwrap();
     let options = Options {
         direction: Direction::Forward,
         coloring: Coloring::Greedy,
+        ..Default::default()
     };
     assert_eq!(
         system

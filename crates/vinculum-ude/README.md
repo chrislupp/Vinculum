@@ -41,7 +41,8 @@ assert_eq!(stats.factorizations, 0); // LU was built during preparation
 
 `System` supports the same discipline-building vocabulary as `vinculum`:
 `add_discipline`, `connect`, `add_design_variable`, `add_response`, `setup`,
-`set_partial_dense` (row-major), and `set_partial_sparse`. It assembles `R=u-F`,
+`set_partial_row_major`, `set_partial_column_major`, `set_partial_sparse`, and
+the handle-based `partial_id` / `set_partial_values`. It assembles `R=u-F`,
 retaining every discipline output in the global state vector. Inputs not
 registered as design variables are held constant; missing partials are zero.
 
@@ -60,6 +61,8 @@ assembly. Result blocks follow registration order, available through
 | `reuse_factorization` | `false` | Cache LU once per prepared plan |
 | `batch_rhs` | `false` | One multi-RHS solve call |
 | `backend` | `DenseLu` | `SparseLu` |
+| `reuse_symbolic` | `false` | Share one sparse symbolic analysis across factorizations and operating points |
+| `threads` | `1` | `0` for all cores, or an explicit count (the preset stays sequential) |
 
 `Options::default()` deliberately refactorizes for each scalar seed, retaining
 an unoptimized reference for ablation studies. `Options::optimized()` enables
@@ -82,7 +85,32 @@ factorization implementation handles either A or Aᵀ without constructing a
 transposed state matrix. `solve_into` reuses a `Workspace` containing the
 RHS solution, compressed projection, and final totals. `solve()` is the
 convenience API that allocates its result and workspace per call.
-Rebuild the immutable linearization and plan when partials change.
+Rebuild the immutable linearization and plan when partials change. When only
+values change, reuse the structural work:
+
+```rust
+use vinculum_ude::{DMatrix, Linearization, Options};
+
+let at = |scale: f64| {
+    Linearization::new(
+        DMatrix::from_row_slice(2, 2, &[2.0, -0.5 * scale, 0.0, 4.0]),
+        DMatrix::identity(2, 2),
+        DMatrix::identity(2, 2),
+        DMatrix::zeros(2, 2),
+    )
+};
+let analysis = at(1.0)?.analyze(Options::optimized())?;
+for scale in [0.5, 2.0] {
+    let lin = at(scale)?;
+    // Coloring and symbolic LU are reused; only numeric LU is rebuilt.
+    let totals = lin.prepare_with(&analysis)?.solve()?.totals;
+    assert_eq!(totals, lin.solve(Options::optimized())?.totals);
+}
+# Ok::<(), vinculum_ude::Error>(())
+```
+
+`prepare_with` verifies that A, B, C, and D have exactly the analyzed
+structure and returns an `InvalidInput` error otherwise.
 
 Greedy coloring uses conservative structural reachability and bitset conflict
 checks, following the
@@ -92,8 +120,9 @@ Dense inputs infer structure from exact nonzeros at that operating point;
 numerical cancellation does not remove a declared dependency. Coloring does
 not prune state variables or partition the global residual solve.
 
-`Stats` reports direction, seed count, solve call count, and numerical LU
-builds. Coloring reduces seeds; batching reduces calls. Batching naturally
+`Stats` reports direction, seed count, solve call count, numerical LU
+builds, and the smallest reciprocal condition estimate among the factors
+used; factorizations below machine epsilon fail with `ErrorKind::Singular`. Coloring reduces seeds; batching reduces calls. Batching naturally
 shares one LU across its RHS columns even when cross-call reuse is disabled.
 `Linearization::solve` includes preparation's LU in its counts;
 `Prepared::solve` / `solve_into` count only work after preparation.
@@ -119,7 +148,8 @@ larger coupled systems; both methods use the same structural coloring code.
 Every configuration checks its derivatives against the naive UDE baseline,
 which is also checked against the independent Rust graph implementation when
 `graph-comparison` is enabled. That feature is enabled by default; it can be
-disabled for UDE-only benchmarks. The `sparse` feature retains compatibility
+disabled for UDE-only benchmarks. The graph crate is a development dependency
+only; the library itself does not depend on it. The `sparse` feature retains compatibility
 with earlier commands and enables including both backends in the benchmark
 matrix; sparse LU is always available in the public API.
 
@@ -146,9 +176,11 @@ solves, and initial model setup are outside the timed region for both.
 
 | Label | Timed work |
 | --- | --- |
-| `graph/{Forward,Reverse}/cold` | Local numeric assembly, LU, batched sweeps; numeric factors cleared per query |
+| `graph/{Forward,Reverse}/cold` | Symbolic analysis, local numeric assembly, LU, batched sweeps; symbolic and numeric factors cleared per query |
+| `graph/{Forward,Reverse}/refactor` | Local numeric assembly, LU, batched sweeps; symbolic analysis reused |
 | `graph/{Forward,Reverse}/query` | Cached LU, cached relevance, batched sweeps, result allocation |
-| `graph-colored/{Forward,Reverse}/cold` | Coloring preparation, local numeric assembly/LU, compressed sweeps and recovery |
+| `graph-colored/{Forward,Reverse}/cold` | Coloring preparation, symbolic analysis, local numeric assembly/LU, compressed sweeps and recovery |
+| `graph-colored/{Forward,Reverse}/refactor` | Local numeric assembly/LU with cached coloring and symbolic analysis, compressed sweeps and recovery |
 | `graph-colored/{Forward,Reverse}/query` | Cached coloring/LU, compressed sweeps and recovery, result allocation |
 | `ude-query/...` | Global sparse assembly, preparation, solves, result allocation |
 | `ude-linearized/...` | Preparation and solves; global assembly excluded |

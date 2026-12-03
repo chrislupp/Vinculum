@@ -18,7 +18,7 @@ fn rectangular_scalable_models_match_independent_pair_elimination() {
                     coupling: None,
                 });
                 #[cfg(feature = "graph-comparison")]
-                let mut fixture = fixture;
+                let fixture = fixture;
                 #[cfg(feature = "graph-comparison")]
                 for direction in [Direction::Forward, Direction::Reverse, Direction::Auto] {
                     for coloring in [vinculum_ude::Coloring::None, vinculum_ude::Coloring::Greedy] {
@@ -26,6 +26,7 @@ fn rectangular_scalable_models_match_independent_pair_elimination() {
                         let options = vinculum::Options {
                             direction,
                             coloring,
+                            ..Default::default()
                         };
                         let result = fixture
                             .graph
@@ -81,7 +82,7 @@ fn large_block_coupling_matches_projector_reference_and_independent_dense_lu() {
                 };
                 let (fixture, reference) = build(config);
                 #[cfg(feature = "graph-comparison")]
-                let mut fixture = fixture;
+                let fixture = fixture;
                 let lin = fixture.linearization();
                 let states = lin
                     .state_jacobian()
@@ -112,6 +113,7 @@ fn large_block_coupling_matches_projector_reference_and_independent_dense_lu() {
                                     vinculum::Options {
                                         direction,
                                         coloring,
+                                        ..Default::default()
                                     },
                                 )
                                 .unwrap();
@@ -221,7 +223,7 @@ fn tail_cycle_has_one_local_solve_for_even_and_odd_depths() {
                 coupling,
             });
             #[cfg(feature = "graph-comparison")]
-            let mut fixture = fixture;
+            let fixture = fixture;
             let lin = fixture.linearization();
             let states = lin
                 .state_jacobian()
@@ -257,6 +259,7 @@ fn tail_cycle_has_one_local_solve_for_even_and_odd_depths() {
                                 vinculum::Options {
                                     direction,
                                     coloring,
+                                    ..Default::default()
                                 },
                             )
                             .unwrap();

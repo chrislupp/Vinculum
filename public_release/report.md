@@ -118,9 +118,17 @@ factored are those of the coupled components, each of the size of that
 component alone. Factorization cost grows roughly with the cube of system
 size, so replacing one factorization of the whole system with several of
 its coupled components can save a great deal when most of the problem is
-feed-forward. Each local system is factored with a dense LU decomposition,
-or with a sparse one when it is larger than 32 unknowns and fewer than a
-fifth of its entries are nonzero.
+feed-forward. Each coupled component's local system is further permuted to
+block-triangular form with the same strongly connected component search
+applied to its matrix entries, so only the irreducible diagonal blocks are
+factored. Each block is factored with a dense LU decomposition when it is
+small, dense, or predicted to fill in heavily, and otherwise with a sparse
+one. The fill prediction is a symbolic Cholesky factorization of the block's
+symmetrized pattern under an approximate minimum degree ordering. Every
+factorization also estimates its reciprocal one-norm condition number, and a
+matrix whose estimate is below machine precision is rejected as singular.
+Products with partial derivatives are applied a whole block of seed columns
+at a time, with dense matrix multiplication for dense partials.
 
 **Relevance filtering.** A query asks for the derivatives of particular
 responses with respect to particular design variables. Only components that
@@ -131,14 +139,18 @@ responses through the condensed graph, keeps the components found by both,
 and skips all others in the sweep.
 
 **Caching.** Each coupled component's factorization is cached and reused by
-later queries in either direction. Every discipline carries a revision
-number that changes when its partial derivatives are updated, and a cached
-factorization is rebuilt only when a member of its component has changed.
-Query plans, including relevance and coloring, are cached in the same way.
+later queries in either direction. Every discipline carries two revision
+numbers: one that changes whenever its partial derivatives are updated, and
+one that changes only when their sparsity pattern does. A cached
+factorization is rebuilt only when a member of its component has changed
+values. Structural analyses (the block-triangular form, the fill prediction,
+the sparse ordering, and the coloring) are rebuilt only when a pattern has
+changed, so the repeated queries of an optimization loop, whose values
+change but whose sparsity does not, pay for them once.
 
 **Matrix-free disciplines.** A discipline outside any feedback loop may be
-supplied as a function that multiplies a vector by its Jacobian (for forward
-mode) or by its transpose (for reverse mode), instead of as explicit partial
+supplied as a function that multiplies a block of vectors by its Jacobian
+(for forward mode) or by its transpose (for reverse mode), instead of as explicit partial
 derivatives. This lets a discipline with its own efficient derivative code
 take part without forming its Jacobian. Coupled components require explicit
 partial derivatives, because their local systems must be factored.

@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bitset condensation-based sparsity inference processing 64 seeds per word, with chunked memory use
 - `refactor-query` benchmark scope, `--threads` benchmark option, and Criterion `refactor` entries
 - Coverage and minimum-supported-Rust-version CI jobs; `rust-version = "1.87"`
+- Public-release review packet (`.papercut.yaml`) for Papercut 1.2.0, following Prelude's: an overview of the derivative methods (`public_release/report.md`), the Distribution A statement with the case number, left as `AFRL-2026-XXXX`, on the cover and in every page footer, and an explicit manifest of the first-party source, tests, examples, benchmarks, documentation, and build and release configuration
 - Two-dimensional discipline/coupling-width benchmark sweep with matched coloring, cold/cached scaling plots, speedup heatmaps, and reproducible CSV results
 - Scalable feed-forward chains with a cycle confined to the final two disciplines, independent derivative validation, and matched graph/UDE runtime comparisons
 - Optional forward/reverse/automatic coloring for the graph solver, using the same conservative structural reachability and greedy seed compression as the UDE

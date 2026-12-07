@@ -1,42 +1,44 @@
-# Papercut Configuration for Project Vinculum
+# Generate with Papercut 1.2.0+ (embedded Typst): papercut --config .papercut.yaml
+# Paths and display titles are relative to the project root (this directory).
+# Keep this review manifest scoped to first-party source and configuration.
+
+output:
+  mode: single
+  directory: ./pa_output
+  filename: vinculum_source.pdf
 
 cover_page:
   enabled: true
-
-  title: "Vinculum"
-
-  authors: |
-    Christopher A. Lupp
-
+  title: "Vinculum - Source Code"
+  authors: "Christopher A. Lupp"
   description: |
-    Vinculum is a Rust library for determining efficient total derivatives
-    of general, tightly coupled MDO systems. It uses graph-based analysis
-    (iterative SCC decomposition, condensation, and relevance filtering) to
-    compute adjoint and forward derivative sweeps.
+    Vinculum is a Rust library for computing total derivatives of general,
+    tightly coupled multidisciplinary design optimization (MDO) systems,
+    using graph-based analysis (strongly connected component condensation
+    and relevance filtering) for forward and adjoint derivative sweeps.
+
+    An overview of the methods the library uses precedes the listing,
+    which contains the library source, tests, examples, benchmarks,
+    documentation, and build and release configuration. Third-party dependencies, lockfiles, recorded benchmark
+    data, and local scratch files are omitted.
 
     This work was created completely outside the author's government
     employment.
-
   location: "https://github.com/chrislupp/Vinculum"
-
   include_toc: true
   title_font_size: 24
-  text_font_size: 12
-
+  text_font_size: 10
   header:
     enabled: false
   footer:
     enabled: true
+    # Replace the placeholder with Vinculum's assigned public-release case number.
     text: |
       Distribution A: This work has been cleared for public release,
-      distribution unlimited, case number: AFRL-2026-XXXX.
-
-      The views expressed are those of the authors and do not reflect the
-      official guidance or position of the United States Government, the
-      Department of Defense or of the United States Air Force.
-
-      This work was created completely outside the author's government
-      employment.
+      distribution unlimited, case number: AFRL-2026-XXXX. The views expressed
+      are those of the authors and do not reflect the official guidance or
+      position of the United States Government, the Department of Defense or of
+      the United States Air Force.
 
       Statement from DoD: The Appearance of external hyperlinks does not
       constitute endorsement by the United States Department of Defense (DoD) of
@@ -49,26 +51,81 @@ cover_page:
       right: "0.5 in"
       bottom: "2 in"
 
-output:
-  mode: single
-  directory: ./pa_output
-  filename: vinculum_source.pdf
+markdown_report:
+  enabled: true
+  path: public_release/report.md
 
 files:
-  - path: ./
-    include_types: ["rs", "toml"]
-    exclude:
-      - "./temp/**"
-      - "./.claude/**"
-      - "./build/**"
-      - "./docs/**"
-      - "./cmake-*"
-      - "./build*"
-      - "./Testing/**"
-    title: "Source Code"
-
-  - path: README.md
-    title: "Project Documentation"
+  # Explicit review manifest: add new source files here when they are added.
+  # Titles keep the PDF from printing absolute paths.
+  - path: "README.md"
+    title: "README.md"
+  - path: "LICENSE"
+    title: "LICENSE"
+  - path: "Cargo.toml"
+    title: "Cargo.toml"
+  - path: "crates/vinculum-core/Cargo.toml"
+    title: "crates/vinculum-core/Cargo.toml"
+  - path: "crates/vinculum-core/src/lib.rs"
+    title: "crates/vinculum-core/src/lib.rs"
+  - path: "crates/vinculum-core/src/model.rs"
+    title: "crates/vinculum-core/src/model.rs"
+  - path: "crates/vinculum-core/src/matrix.rs"
+    title: "crates/vinculum-core/src/matrix.rs"
+  - path: "crates/vinculum-core/src/coloring.rs"
+    title: "crates/vinculum-core/src/coloring.rs"
+  - path: "crates/vinculum-core/tests/matrix.rs"
+    title: "crates/vinculum-core/tests/matrix.rs"
+  - path: "crates/vinculum/Cargo.toml"
+    title: "crates/vinculum/Cargo.toml"
+  - path: "crates/vinculum/src/lib.rs"
+    title: "crates/vinculum/src/lib.rs"
+  - path: "crates/vinculum/src/graph.rs"
+    title: "crates/vinculum/src/graph.rs"
+  - path: "crates/vinculum/examples/sellar.rs"
+    title: "crates/vinculum/examples/sellar.rs"
+  - path: "crates/vinculum/tests/coloring.rs"
+    title: "crates/vinculum/tests/coloring.rs"
+  - path: "crates/vinculum/tests/graph_solver.rs"
+    title: "crates/vinculum/tests/graph_solver.rs"
+  - path: "crates/vinculum/tests/regression.rs"
+    title: "crates/vinculum/tests/regression.rs"
+  - path: "crates/vinculum-ude/Cargo.toml"
+    title: "crates/vinculum-ude/Cargo.toml"
+  - path: "crates/vinculum-ude/README.md"
+    title: "crates/vinculum-ude/README.md"
+  - path: "crates/vinculum-ude/src/lib.rs"
+    title: "crates/vinculum-ude/src/lib.rs"
+  - path: "crates/vinculum-ude/src/model.rs"
+    title: "crates/vinculum-ude/src/model.rs"
+  - path: "crates/vinculum-ude/src/solver.rs"
+    title: "crates/vinculum-ude/src/solver.rs"
+  - path: "crates/vinculum-ude/examples/scaling.rs"
+    title: "crates/vinculum-ude/examples/scaling.rs"
+  - path: "crates/vinculum-ude/benches/comparison.rs"
+    title: "crates/vinculum-ude/benches/comparison.rs"
+  - path: "crates/vinculum-ude/tests/derivatives.rs"
+    title: "crates/vinculum-ude/tests/derivatives.rs"
+  - path: "crates/vinculum-ude/tests/scalable_models.rs"
+    title: "crates/vinculum-ude/tests/scalable_models.rs"
+  - path: "crates/vinculum-ude/tests/sparse_workspace.rs"
+    title: "crates/vinculum-ude/tests/sparse_workspace.rs"
+  - path: "crates/vinculum-ude/tests/support/mod.rs"
+    title: "crates/vinculum-ude/tests/support/mod.rs"
+  - path: "crates/vinculum-ude/tests/support/scalable.rs"
+    title: "crates/vinculum-ude/tests/support/scalable.rs"
+  - path: "crates/vinculum-ude/tests/support/large_coupling.rs"
+    title: "crates/vinculum-ude/tests/support/large_coupling.rs"
+  - path: "benchmarks/README.md"
+    title: "benchmarks/README.md"
+  - path: ".github/workflows/build.yml"
+    title: ".github/workflows/build.yml"
+  - path: ".github/workflows/release.yml"
+    title: ".github/workflows/release.yml"
+  - path: ".codecov.yml"
+    title: ".codecov.yml"
+  - path: ".papercut.yaml"
+    title: ".papercut.yaml"
 
 syntax_highlighting:
   enabled: true
@@ -76,28 +133,33 @@ syntax_highlighting:
 
 page:
   size: Letter
-
   margins:
-    top: "1 in"
-    bottom: "1 in"
-    left: 2.0
-    right: 2.0
+    top: "0.75 in"
+    bottom: "0.75 in"
+    left: "0.75 in"
+    right: "0.75 in"
+  font_size: 9
+  line_numbers: true
+  line_number_separator: true
+  wrap_long_lines: true
+  wrap_indent: 4
+  line_spacing: 1.2
 
 header:
   enabled: true
-  center: "{filename}"
+  left: "Vinculum - Source Code"
   right: "Page {page}/{total}"
   font_size: 8
 
 footer:
   enabled: true
-  center: |
-    Distribution A: Distribution Unlimited
+  # Replace the placeholder with Vinculum's assigned public-release case number.
+  center: "Distribution A: Distribution Unlimited, case number: AFRL-2026-XXXX"
+  right: "{date}"
   font_size: 8
 
 metadata:
-  subject: "Paper Cut PA Review"
-  keywords:
-    - source code
-    - papercut
-    - public release
+  title: "Vinculum - Source Code"
+  author: "Christopher A. Lupp"
+  subject: "Source code for public release review"
+  keywords: [Vinculum, source code, public release review, total derivatives, MDO]

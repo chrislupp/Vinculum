@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-02",
+  "cpu": "2x Intel Xeon E5-2650 (Sandy Bridge, AVX without FMA), 2.0 GHz",
+  "logical_cpus": 32,
+  "memory_gib": 60,
+  "os": "Linux 7.0.0-44-generic",
+  "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "target": "x86_64-unknown-linux-gnu",
+  "profile": {
+    "name": "release",
+    "lto": "thin",
+    "codegen_units": 1
+  },
+  "RUSTFLAGS": null,
+  "baseline": "develop at ab14ca1 (scaling example built from that commit)",
+  "branch": "feature/performance-and-maturity",
+  "threads": {
+    "develop": 1,
+    "branch": 1,
+    "branch-threads8": 8
+  },
+  "notes": [
+    "Methods ran sequentially with no other benchmark or build running on the host; no CPU pinning.",
+    "Branch graph rows were measured after the final local-LU fill predictor change; branch UDE rows were measured earlier in the session from the same UDE code.",
+    "The threads8 coupling run omits sparse-batch to bound runtime; global sparse UDE cold queries take about 17 s each on this host.",
+    "Develop cold-query matches branch refactor-query: both rebuild numeric factors only. Branch cold-query also rebuilds symbolic analyses."
+  ],
+  "commands": [
+    "scaling --disciplines 32,128 --inputs 8 --outputs 8 --topologies chain,pairs --patterns separable,dense --methods graph,graph-colored,sparse-batch,sparse-colored --graph-directions forward,reverse --scopes SCOPES --samples 7 --sample-ms 50 --threads T",
+    "scaling --disciplines 32 --inputs 64 --outputs 64 --topologies chain,pairs --patterns separable,dense --methods graph,graph-colored,sparse-batch,sparse-colored --graph-directions forward,reverse --scopes SCOPES --samples 7 --sample-ms 50 --threads T",
+    "scaling --disciplines 8 --inputs 32 --outputs 32 --coupling-width 1024 --coupling-block 512 --topologies pairs,ring --patterns dense --methods graph,graph-colored,sparse-batch,sparse-colored --graph-directions forward --scopes SCOPES --samples 3 --sample-ms 100 --threads T"
+  ],
+  "scopes": {
+    "develop": "cold-query,cached-query",
+    "branch": "cold-query,refactor-query,cached-query"
+  }
+}

@@ -153,8 +153,8 @@ numeric LU within each invocation enabled for both methods.
 
 | Method | Backend | Direction | Coloring | Reuse LU | Batch seeds |
 | --- | --- | --- | --- | --- | --- |
-| `graph-forward` / `graph-reverse` | Automatic local dense/sparse | Explicit | None | Cached scope only | Yes |
-| `graph-colored-forward` / `graph-colored-reverse` | Automatic local dense/sparse | Explicit | Greedy | Cached scope only | Yes |
+| `graph-forward` / `graph-reverse` | Block-triangular local blocks, automatic dense/sparse | Explicit | None | Cached scope only | Yes |
+| `graph-colored-forward` / `graph-colored-reverse` | Block-triangular local blocks, automatic dense/sparse | Explicit | Greedy | Cached scope only | Yes |
 | `dense-naive` | Global dense | Forward | None | No | No |
 | `sparse-naive` | Global sparse | Forward | None | No | No |
 | `sparse-reuse` | Global sparse | Forward | None | Yes | No |
@@ -165,16 +165,26 @@ numeric LU within each invocation enabled for both methods.
 
 | Scope | Graph timed work | UDE timed work |
 | --- | --- | --- |
-| `cold-query` | Clear numeric factors and colored query plans, color preparation if enabled, local numeric assembly/LU, sweeps, returned totals allocation | Global sparse assembly, seed/color preparation, LU, solve/projection, returned totals allocation |
+| `cold-query` | Clear symbolic analyses, numeric factors, and colored query plans; color preparation if enabled, cross-group product and block-triangular analysis, local numeric assembly/LU, sweeps, returned totals allocation | Global sparse assembly, seed/color preparation and symbolic analysis, LU, solve/projection, returned totals allocation |
+| `refactor-query` | Clear numeric factors only; local numeric assembly/LU reusing symbolic analysis and query plans, sweeps, returned totals allocation | Global sparse assembly, `prepare_with` a cached `Analysis` (coloring and symbolic LU reused), numeric LU, solve/projection, returned totals allocation |
 | `cached-query` | Cached query plan/LU, sweeps, returned totals allocation | Prepared plan, solves/projection, fresh scratch and totals allocation; LU remains per seed if reuse is disabled |
 | `workspace` | No separate graph entry | Prepared plan, solves/projection, reused scratch/totals buffers |
 
 Initial model registration, setup, insertion of partials, nonlinear solves,
 and the reference calculation are excluded throughout. Graph topology and
-relevance plans persist even in cold queries. No partial derivatives change
-between repetitions. The cached results describe repeated solves at a fixed
-operating point; a changing operating point requires rebuilding numeric LU
-and UDE preparation. Graph scratch buffers are reused by its query API, but
+uncolored relevance plans persist even in cold queries. No partial
+derivatives change between repetitions. The cached results describe repeated
+solves at a fixed operating point. The refactor scope models a changing
+operating point with unchanged sparsity, where only numeric LU (and, for the
+UDE, assembly and numeric preparation) is rebuilt.
+
+Before the 2026-12-02 update, the graph `cold-query` scope cleared only numeric factors
+and color plans, which corresponds to today's `refactor-query` plus color
+preparation. Compare older graph cold results with `refactor-query`.
+
+`--threads N` applies the same thread count to both methods (`0` uses every
+core). The default of one thread keeps comparisons sequential; the `threads`
+CSV column records the setting. Graph scratch buffers are reused by its query API, but
 it allocates returned totals. The UDE `workspace` scope also reuses totals,
 so show that scope separately when comparing allocation costs.
 
@@ -185,7 +195,8 @@ stored entries in `A`, method/options, selected direction, seed count, solve
 calls, numeric factorizations per invocation, maximum absolute derivative
 error, and median/p10/p90 nanoseconds per invocation. Factorization counts
 exclude preparation in cached/workspace scopes. Graph solve calls count its
-local coupled SCC solves, while UDE calls count global residual solves.
+local coupled SCC solves, while UDE calls count global residual solves. The
+final `threads` column records `--threads`.
 
 The timer first calibrates an iteration batch, then measures each sample
 batch with `Instant`. Quantiles describe observed batch means; they are not
@@ -204,6 +215,7 @@ cargo bench --locked -p vinculum-ude --all-features --bench comparison
 ```
 
 Measured results from this workspace are recorded in
+the [block-product and caching update](results/2026-12-02-block-products.md),
 the [discipline/coupling-width sweep](results/2026-09-30-tail-cycle-sweep.md),
 the [feed-forward chain with a final cycle comparison](results/2026-09-30-tail-cycle.md)
 and the [large-coupling comparison](results/2026-09-30-large-coupling.md), which

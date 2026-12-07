@@ -1,0 +1,17 @@
+disciplines,total_disciplines,inputs,outputs,topology,pattern,states,state_entries,method,scope,backend,coloring,reuse_factorization,batch_rhs,direction,seeds,solve_calls,factorizations,max_abs_error,median_ns,p10_ns,p90_ns,iterations_per_sample,samples,target_sample_ms,coupling_width,coupling_block,coupling_variables,scc_count,largest_scc,coloring_preparations
+8,10,32,32,pairs,dense,8256,5775712,graph-forward,cold-query,local-auto,None,false,true,Forward,32,4,4,1.376676551e-14,5845039686.000,5839808090.800,6020733779.600,1,3,100,1024,512,8192,4,2048,0
+8,10,32,32,pairs,dense,8256,5775712,graph-forward,cached-query,local-auto,None,true,true,Forward,32,4,0,1.376676551e-14,1172079350.000,1171551671.600,1176968890.000,1,3,100,1024,512,8192,4,2048,0
+8,10,32,32,pairs,dense,8256,5775712,graph-colored-forward,cold-query,local-auto,Greedy,false,true,Forward,16,4,4,1.376676551e-14,5463050507.000,5459466863.800,5468330703.000,1,3,100,1024,512,8192,4,2048,1
+8,10,32,32,pairs,dense,8256,5775712,graph-colored-forward,cached-query,local-auto,Greedy,true,true,Forward,16,4,0,1.376676551e-14,588943983.000,588312475.000,589238199.000,1,3,100,1024,512,8192,4,2048,0
+8,10,32,32,pairs,dense,8256,5775712,sparse-batch,cold-query,SparseLu,None,true,true,Forward,32,1,1,2.953193246e-14,17385843219.000,17314561641.400,17541028171.800,1,3,100,1024,512,8192,4,2048,0
+8,10,32,32,pairs,dense,8256,5775712,sparse-batch,cached-query,SparseLu,None,true,true,Forward,32,1,0,2.953193246e-14,550722414.000,550475838.800,551231848.400,1,3,100,1024,512,8192,4,2048,0
+8,10,32,32,pairs,dense,8256,5775712,sparse-colored,cold-query,SparseLu,Greedy,true,true,Forward,16,1,1,2.953193246e-14,17323378990.000,17264122762.800,17358935618.800,1,3,100,1024,512,8192,4,2048,1
+8,10,32,32,pairs,dense,8256,5775712,sparse-colored,cached-query,SparseLu,Greedy,true,true,Forward,16,1,0,2.953193246e-14,310505860.000,306717965.600,310873177.600,1,3,100,1024,512,8192,4,2048,0
+8,10,32,32,ring,dense,8256,4202848,graph-forward,cold-query,local-auto,None,false,true,Forward,32,1,1,9.547918012e-15,3351587224.000,3349512348.800,3351964400.000,1,3,100,1024,512,8192,1,8192,0
+8,10,32,32,ring,dense,8256,4202848,graph-forward,cached-query,local-auto,None,true,true,Forward,32,1,0,9.547918012e-15,274032860.000,273885792.800,274063388.800,1,3,100,1024,512,8192,1,8192,0
+8,10,32,32,ring,dense,8256,4202848,graph-colored-forward,cold-query,local-auto,Greedy,false,true,Forward,16,1,1,9.547918012e-15,3354704638.000,3354050391.600,3401791902.800,1,3,100,1024,512,8192,1,8192,1
+8,10,32,32,ring,dense,8256,4202848,graph-colored-forward,cached-query,local-auto,Greedy,true,true,Forward,16,1,0,9.547918012e-15,146063537.000,145629601.000,146155219.400,1,3,100,1024,512,8192,1,8192,0
+8,10,32,32,ring,dense,8256,4202848,sparse-batch,cold-query,SparseLu,None,true,true,Forward,32,1,1,5.928590951e-14,16942110443.000,16938941107.800,17054164315.000,1,3,100,1024,512,8192,1,8192,0
+8,10,32,32,ring,dense,8256,4202848,sparse-batch,cached-query,SparseLu,None,true,true,Forward,32,1,0,5.928590951e-14,558607083.000,558371402.200,559094115.800,1,3,100,1024,512,8192,1,8192,0
+8,10,32,32,ring,dense,8256,4202848,sparse-colored,cold-query,SparseLu,Greedy,true,true,Forward,16,1,1,5.928590951e-14,16968712711.000,16829593773.400,17016367169.400,1,3,100,1024,512,8192,1,8192,1
+8,10,32,32,ring,dense,8256,4202848,sparse-colored,cached-query,SparseLu,Greedy,true,true,Forward,16,1,0,5.928590951e-14,304587381.000,304315200.200,305151772.200,1,3,100,1024,512,8192,1,8192,0

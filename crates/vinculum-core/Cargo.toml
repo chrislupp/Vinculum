@@ -2,9 +2,11 @@
 name = "vinculum-core"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 description = "Indexed multidisciplinary model and Rust linear algebra for Vinculum"
 
 [dependencies]
 faer.workspace = true
 nalgebra.workspace = true
+rayon.workspace = true

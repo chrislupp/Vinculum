@@ -71,11 +71,6 @@ impl Config {
         if self.topology == Topology::Ring {
             return Err("ring topology requires --coupling-width".into());
         }
-        for size in [self.disciplines, self.inputs, self.outputs] {
-            if i32::try_from(size).is_err() {
-                return Err("model dimensions exceed the supported i32 range".into());
-            }
-        }
         self.disciplines
             .checked_mul(self.outputs)
             .and_then(|n| n.checked_add(self.inputs))
@@ -113,7 +108,7 @@ pub fn build(config: Config) -> (Fixture, DMatrix<f64>) {
     let out_names: Vec<_> = (0..outputs).map(|i| format!("y{i}")).collect();
     let nodes: Vec<_> = (0..disciplines).map(|i| format!("D{i}")).collect();
     let mut fixture = Fixture::new(("Response", "f"), ("Design", "x"));
-    fixture.add("Design", &[("x", inputs as i32)], &ports(&x_names));
+    fixture.add("Design", &[("x", inputs)], &ports(&x_names));
     for (index, name) in nodes.iter().enumerate() {
         let mut local_inputs = ports(&in_names);
         if topology.has_feedback(index, disciplines) {
@@ -121,7 +116,7 @@ pub fn build(config: Config) -> (Fixture, DMatrix<f64>) {
         }
         fixture.add(name, &local_inputs, &ports(&out_names));
     }
-    fixture.add("Response", &ports(&out_names), &[("f", outputs as i32)]);
+    fixture.add("Response", &ports(&out_names), &[("f", outputs)]);
     for (index, name) in nodes.iter().enumerate() {
         for input in 0..inputs {
             if index == 0 {
@@ -223,7 +218,7 @@ pub fn build(config: Config) -> (Fixture, DMatrix<f64>) {
     (fixture, reference)
 }
 
-fn ports(names: &[String]) -> Vec<(&str, i32)> {
+fn ports(names: &[String]) -> Vec<(&str, usize)> {
     names.iter().map(|s| (s.as_str(), 1)).collect()
 }
 

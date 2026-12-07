@@ -31,3 +31,39 @@ jobs:
         run: cargo run --release --locked -p vinculum-ude --example scaling -- --disciplines 4 --inputs 2 --outputs 3 --samples 1 --sample-ms 1 --csv target/scaling-smoke.csv
       - name: Coupling benchmark smoke
         run: cargo run --release --locked -p vinculum-ude --example scaling -- --disciplines 4 --inputs 4 --outputs 4 --coupling-width 16 --coupling-block 8 --topologies pairs,tail-cycle,ring --patterns dense --methods graph,graph-colored,sparse-batch,sparse-colored --samples 1 --sample-ms 1 --csv target/coupling-smoke.csv
+      - name: Multithreaded benchmark smoke
+        run: cargo run --release --locked -p vinculum-ude --example scaling -- --disciplines 4 --inputs 4 --outputs 4 --coupling-width 64 --coupling-block 32 --topologies pairs,ring --patterns dense --methods graph,graph-colored,sparse-batch,sparse-colored --threads 2 --samples 1 --sample-ms 1 --csv target/threads-smoke.csv
+
+  msrv:
+    name: Minimum supported Rust version
+    runs-on: ubuntu-latest
+    env:
+      CC: 'false'
+      CXX: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.87
+      - name: Check libraries
+        run: cargo check --locked --workspace --lib
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    env:
+      CC: 'false'
+      CXX: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Generate coverage
+        run: cargo llvm-cov --locked --workspace --all-features --lcov --output-path lcov.info
+      - name: Upload to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          files: lcov.info
+          fail_ci_if_error: true
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}

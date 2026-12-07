@@ -8,9 +8,9 @@ fn coupled() -> System {
     s.add_design_variable("D", "x").unwrap();
     s.add_response("D", "y").unwrap();
     s.setup().unwrap();
-    s.set_partial_dense("D", "y", "x", 2, 2, &[1., 0., 0., 1.])
+    s.set_partial_row_major("D", "y", "x", 2, 2, &[1., 0., 0., 1.])
         .unwrap();
-    s.set_partial_dense("D", "y", "loop", 2, 2, &[0.2, 0.1, -0.1, 0.3])
+    s.set_partial_row_major("D", "y", "loop", 2, 2, &[0.2, 0.1, -0.1, 0.3])
         .unwrap();
     s
 }
@@ -25,7 +25,7 @@ fn lu_cache_is_shared_between_directions_and_invalidated_on_update() {
     for (a, b) in a.data.iter().zip(&b.data) {
         assert!((a - b).abs() < 1e-12);
     }
-    s.set_partial_dense("D", "y", "loop", 2, 2, &[0.5, 0., 0., 0.5])
+    s.set_partial_row_major("D", "y", "loop", 2, 2, &[0.5, 0., 0., 0.5])
         .unwrap();
     let updated = s.compute_totals("D", "y", "D", "x").unwrap();
     assert_eq!(s.factorization_count(), 2);
@@ -47,14 +47,15 @@ fn unrelated_partial_updates_do_not_rebuild_cached_group_factors() {
     }
     s.setup().unwrap();
     for name in ["A", "B"] {
-        s.set_partial_dense(name, "y", "x", 1, 1, &[1.]).unwrap();
-        s.set_partial_dense(name, "y", "loop", 1, 1, &[0.5])
+        s.set_partial_row_major(name, "y", "x", 1, 1, &[1.])
+            .unwrap();
+        s.set_partial_row_major(name, "y", "loop", 1, 1, &[0.5])
             .unwrap();
     }
     assert_eq!(s.compute_totals("A", "y", "A", "x").unwrap().data, vec![2.]);
     s.compute_totals_forward("A", "y", "A", "x").unwrap();
     assert_eq!(s.factorization_count(), 1);
-    s.set_partial_dense("B", "y", "loop", 1, 1, &[0.25])
+    s.set_partial_row_major("B", "y", "loop", 1, 1, &[0.25])
         .unwrap();
     s.compute_totals("A", "y", "A", "x").unwrap();
     assert_eq!(s.factorization_count(), 1);
@@ -72,8 +73,9 @@ fn relevance_skips_an_unrelated_singular_group() {
     s.add_design_variable("Main", "x").unwrap();
     s.add_response("Main", "f").unwrap();
     s.setup().unwrap();
-    s.set_partial_dense("Main", "f", "x", 1, 1, &[3.]).unwrap();
-    s.set_partial_dense("Side", "y", "loop", 1, 1, &[1.])
+    s.set_partial_row_major("Main", "f", "x", 1, 1, &[3.])
+        .unwrap();
+    s.set_partial_row_major("Side", "y", "loop", 1, 1, &[1.])
         .unwrap();
     assert_eq!(
         s.compute_totals("Main", "f", "Main", "x").unwrap().data,
@@ -99,7 +101,7 @@ fn callbacks_route_shared_inputs_and_validate_dimensions() {
     s.add_design_variable("A", "x").unwrap();
     s.add_response("B", "f").unwrap();
     s.setup().unwrap();
-    s.set_partial_dense("A", "y", "x", 1, 1, &[3.]).unwrap();
+    s.set_partial_row_major("A", "y", "x", 1, 1, &[3.]).unwrap();
     s.set_forward_solver("B", |x| vec![2. * x[0] + 4. * x[1]])
         .unwrap();
     s.set_adjoint_solver("B", |x| vec![2. * x[0], 4. * x[0]])
@@ -128,10 +130,12 @@ fn all_designs_and_responses_keep_registration_order() {
     s.add_response("D", "g").unwrap();
     s.add_response("D", "f").unwrap();
     s.setup().unwrap();
-    s.set_partial_dense("D", "f", "x", 2, 2, &[1., 2., 3., 4.])
+    s.set_partial_row_major("D", "f", "x", 2, 2, &[1., 2., 3., 4.])
         .unwrap();
-    s.set_partial_dense("D", "f", "z", 2, 1, &[5., 6.]).unwrap();
-    s.set_partial_dense("D", "g", "x", 1, 2, &[7., 8.]).unwrap();
+    s.set_partial_row_major("D", "f", "z", 2, 1, &[5., 6.])
+        .unwrap();
+    s.set_partial_row_major("D", "g", "x", 1, 2, &[7., 8.])
+        .unwrap();
     let by_response = s.compute_totals_for_response("D", "f").unwrap();
     assert_eq!(
         by_response[&("D".into(), "x".into())].data,
@@ -163,7 +167,7 @@ fn deep_chain_uses_no_recursive_scc_search() {
     s.add_response(&end, "y").unwrap();
     s.setup().unwrap();
     for i in 0..depth {
-        s.set_partial_dense(&format!("D{i}"), "y", "x", 1, 1, &[1.])
+        s.set_partial_row_major(&format!("D{i}"), "y", "x", 1, 1, &[1.])
             .unwrap();
     }
     assert_eq!(
@@ -180,13 +184,13 @@ fn deep_chain_uses_no_recursive_scc_search() {
 #[test]
 fn graph_rejects_singular_groups_and_invalid_model_mutations() {
     let mut s = coupled();
-    s.set_partial_dense("D", "y", "loop", 2, 2, &[1., 0., 0., 1.])
+    s.set_partial_row_major("D", "y", "loop", 2, 2, &[1., 0., 0., 1.])
         .unwrap();
     assert!(s.compute_totals("D", "y", "D", "x").is_err());
     assert!(s.setup().is_err());
     assert!(s.add_discipline("Late", &[], &[]).is_err());
     assert!(s.connect("D", "y", "D", "x").is_err());
-    assert!(s.set_partial_dense("D", "y", "x", 2, 2, &[1.]).is_err());
+    assert!(s.set_partial_row_major("D", "y", "x", 2, 2, &[1.]).is_err());
     assert!(s
         .set_partial_sparse("D", "y", "x", 2, 2, &[3], &[0], &[1.])
         .is_err());

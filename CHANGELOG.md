@@ -8,7 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Public-release review packet (`.papercut.yaml`) for Papercut 1.2.0, following Prelude's: an overview of the derivative methods (`public_release/report.md`), the Distribution A statement with the case number, left as `AFRL-2026-XXXX`, on the cover and in every page footer, and an explicit manifest of the first-party source, tests, examples, benchmarks, documentation, and build and release configuration
+- Apache-2.0 copyright, Distribution A (case number `AFRL-2026-2486`), and DoD disclaimer header at the top of every Rust source file
+- Public-release review packet (`.papercut.yaml`) for Papercut 1.2.0, following Prelude's: an overview of the derivative methods (`public_release/report.md`), the Distribution A statement with case number `AFRL-2026-2486` on the cover and in every page footer, and an explicit manifest of the first-party source, tests, examples, benchmarks, documentation, and build and release configuration
 - Two-dimensional discipline/coupling-width benchmark sweep with matched coloring, cold/cached scaling plots, speedup heatmaps, and reproducible CSV results
 - Scalable feed-forward chains with a cycle confined to the final two disciplines, independent derivative validation, and matched graph/UDE runtime comparisons
 - Optional forward/reverse/automatic coloring for the graph solver, using the same conservative structural reachability and greedy seed compression as the UDE
